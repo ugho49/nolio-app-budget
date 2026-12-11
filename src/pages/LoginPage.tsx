@@ -24,7 +24,7 @@ export function LoginPage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
       <img src="/brand/logo.png" alt="nolio" className="h-14" />
-      <Mascot mood="hero" className="my-6 h-64" />
+      <Mascot mood="hello" className="my-6 h-64" />
       <h1 className="text-2xl font-semibold tracking-tight">Ton budget, sous contrôle.</h1>
       <p className="mt-2 text-ink-muted">Tes prélèvements du mois et tout ton patrimoine, au même endroit.</p>
       {error && <p className="mt-4 rounded-2xl bg-[#fbeee9] px-4 py-3 text-sm text-danger">{ERRORS[error] ?? "Erreur de connexion."}</p>}

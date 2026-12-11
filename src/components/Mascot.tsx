@@ -5,6 +5,9 @@ const SRC = {
   calm: "/brand/noli-zen.webp",
   hero: "/brand/noli.webp",
   blink: "/brand/noli-blink.webp",
+  hello: "/brand/noli-hello.webp",
+  sleepy: "/brand/noli-sleepy.webp",
+  worried: "/brand/noli-worried.webp",
 } as const;
 
 export function Mascot({ mood, className = "" }: { mood: keyof typeof SRC; className?: string }) {

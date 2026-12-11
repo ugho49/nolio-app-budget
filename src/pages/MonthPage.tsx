@@ -105,7 +105,35 @@ export function MonthPage() {
             {total > 0 && remaining === 0 && <Mascot mood="happy" className="h-20" />}
           </section>
 
-          {data.accounts.map((a) => (
+          {month >= thisMonth &&
+            data.accounts
+              .filter((a) => a.balanceUpdatedAt && a.balanceCents - sum(a.entries.filter((e) => !e.doneAt)) < 0)
+              .map((a) => (
+                <section key={a.id} className="card flex items-center gap-3 border-gold bg-gold-100/70 p-4">
+                  <Mascot mood="worried" className="h-20" />
+                  <p className="text-sm">
+                    <span className="font-semibold">
+                      {a.institution} · {a.name}
+                    </span>{" "}
+                    risque de passer dans le rouge : solde estimé en fin de mois{" "}
+                    <Money
+                      cents={a.balanceCents - sum(a.entries.filter((e) => !e.doneAt))}
+                      className="font-semibold text-danger"
+                    />
+                    .
+                  </p>
+                </section>
+              ))}
+
+          {all.length === 0 && (
+            <EmptyState mood="sleepy" title="Rien de prévu ce mois-ci">
+              {month < thisMonth
+                ? "Nolio n'a pas d'historique pour ce mois."
+                : "Ajoute tes prélèvements récurrents depuis l'onglet Comptes, ou une dépense avec le bouton +."}
+            </EmptyState>
+          )}
+
+          {all.length > 0 && data.accounts.map((a) => (
             <AccountBlock key={a.id} account={a} month={month} isCurrent={month === thisMonth} onEdit={setEditing} />
           ))}
         </>

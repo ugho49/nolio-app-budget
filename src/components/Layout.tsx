@@ -2,7 +2,7 @@ import { NavLink, Outlet, Navigate } from "react-router";
 import { CalendarCheck, LayoutGrid, PieChart, UserRound } from "lucide-react";
 import { useMe } from "../lib/queries";
 import { ApiError } from "../lib/api";
-import { Mascot } from "./Mascot";
+import { EmptyState, Mascot } from "./Mascot";
 
 const TABS = [
   { to: "/", label: "Mois", icon: CalendarCheck },
@@ -21,7 +21,20 @@ export function Layout() {
     );
   }
   if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/login" replace />;
-  if (me.isError) return <div className="p-6">Impossible de joindre le serveur. Réessaie dans un instant.</div>;
+  if (me.isError) {
+    return (
+      <div className="mx-auto grid min-h-dvh max-w-md place-items-center p-6">
+        <EmptyState mood="sleepy" title="Noli fait une petite sieste…">
+          Impossible de joindre le serveur. Vérifie ta connexion et réessaie.
+          <div className="mt-4">
+            <button className="btn-primary" onClick={() => me.refetch()}>
+              Réessayer
+            </button>
+          </div>
+        </EmptyState>
+      </div>
+    );
+  }
 
   const user = me.data;
   return (
