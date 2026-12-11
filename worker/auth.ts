@@ -1,9 +1,8 @@
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
-import { and, eq, gt } from "drizzle-orm";
-import { schema } from "./db/client";
 import type { AppEnv } from "./env";
+import { createRepositories, sessionsRepository, usersRepository, type GoogleProfile } from "./repositories";
 
 const SESSION_COOKIE = "nolio_session";
 const OAUTH_COOKIE = "nolio_oauth";
@@ -29,7 +28,7 @@ function isSecure(url: string) {
 async function createSession(c: Context<AppEnv>, userId: string) {
   const token = randomToken();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000);
-  await c.var.db.insert(schema.sessions).values({ id: await sha256(token), userId, expiresAt });
+  await sessionsRepository(c.var.db).create(await sha256(token), userId, expiresAt);
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,
     secure: isSecure(c.req.url),
@@ -39,20 +38,7 @@ async function createSession(c: Context<AppEnv>, userId: string) {
   });
 }
 
-async function upsertUser(
-  db: AppEnv["Variables"]["db"],
-  profile: { sub: string; email: string; name?: string | null; picture?: string | null },
-) {
-  const [user] = await db
-    .insert(schema.users)
-    .values({ googleSub: profile.sub, email: profile.email, name: profile.name ?? null, avatarUrl: profile.picture ?? null })
-    .onConflictDoUpdate({
-      target: schema.users.googleSub,
-      set: { email: profile.email, name: profile.name ?? null, avatarUrl: profile.picture ?? null },
-    })
-    .returning();
-  return user;
-}
+const upsertUser = (c: Context<AppEnv>, profile: GoogleProfile) => usersRepository(c.var.db).upsertFromGoogle(profile);
 
 function emailAllowed(env: AppEnv["Bindings"], email: string) {
   const list = (env.ALLOWED_EMAILS ?? "")
@@ -122,19 +108,19 @@ export const authRoutes = new Hono<AppEnv>()
     }
     if (!emailAllowed(c.env, claims.email)) return c.redirect("/login?error=forbidden");
 
-    const user = await upsertUser(c.var.db, claims);
+    const user = await upsertUser(c, claims);
     await createSession(c, user.id);
     return c.redirect("/");
   })
   .post("/dev-login", async (c) => {
     if (c.env.DEV_AUTH !== "true") return c.notFound();
-    const user = await upsertUser(c.var.db, { sub: "dev-user", email: "dev@nolio.local", name: "Dev Nolio" });
+    const user = await upsertUser(c, { sub: "dev-user", email: "dev@nolio.local", name: "Dev Nolio" });
     await createSession(c, user.id);
     return c.json({ ok: true });
   })
   .post("/logout", async (c) => {
     const token = getCookie(c, SESSION_COOKIE);
-    if (token) await c.var.db.delete(schema.sessions).where(eq(schema.sessions.id, await sha256(token)));
+    if (token) await sessionsRepository(c.var.db).delete(await sha256(token));
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     return c.json({ ok: true });
   })
@@ -143,14 +129,10 @@ export const authRoutes = new Hono<AppEnv>()
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   const token = getCookie(c, SESSION_COOKIE);
   if (!token) return c.json({ error: "unauthenticated" }, 401);
-  const [row] = await c.var.db
-    .select({ user: schema.users })
-    .from(schema.sessions)
-    .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-    .where(and(eq(schema.sessions.id, await sha256(token)), gt(schema.sessions.expiresAt, new Date())))
-    .limit(1);
-  if (!row) return c.json({ error: "unauthenticated" }, 401);
-  const u = row.user;
+  const u = await sessionsRepository(c.var.db).findActiveUser(await sha256(token));
+  if (!u) return c.json({ error: "unauthenticated" }, 401);
   c.set("user", { id: u.id, email: u.email, name: u.name, avatarUrl: u.avatarUrl, timeZone: u.timeZone });
+  // Toutes les données métier passent par ces repositories, construits pour cet utilisateur.
+  c.set("repos", createRepositories(c.var.db, u.id));
   await next();
 });

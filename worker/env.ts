@@ -1,4 +1,5 @@
 import type { Db } from "./db/client";
+import type { Repositories } from "./repositories";
 import type { User } from "../shared/types";
 
 export type Env = {
@@ -14,5 +15,5 @@ export type Env = {
 
 export type AppEnv = {
   Bindings: Env;
-  Variables: { db: Db; user: User & { timeZone: string } };
+  Variables: { db: Db; user: User & { timeZone: string }; repos: Repositories };
 };

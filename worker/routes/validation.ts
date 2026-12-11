@@ -1,0 +1,52 @@
+import { z } from "zod";
+import { ACCOUNT_KINDS } from "../../shared/accounts";
+import { CATEGORIES } from "../../shared/categories";
+import { INTERVALS, MONTH_RE } from "../../shared/month";
+
+export const monthKey = z.string().regex(MONTH_RE);
+
+/** « Dernier jour du mois » remplace le jour : les deux ensemble n'ont pas de sens. */
+const lastDayRule: [
+  (v: { dayOfMonth?: number | null; lastDay?: boolean }) => boolean,
+  { message: string; path: string[] },
+] = [
+  (v) => !(v.lastDay && v.dayOfMonth != null),
+  { message: "dayOfMonth must be null when lastDay is true", path: ["dayOfMonth"] },
+];
+
+const debitFields = z.object({
+  label: z.string().trim().min(1).max(120),
+  dayOfMonth: z.number().int().min(1).max(31).nullable(),
+  lastDay: z.boolean().optional(),
+  amountCents: z.number().int(),
+  category: z.enum(CATEGORIES),
+});
+
+export const accountInput = z.object({
+  name: z.string().trim().min(1).max(80),
+  institution: z.string().trim().min(1).max(80),
+  kind: z.enum(ACCOUNT_KINDS),
+  balanceCents: z.number().int().optional(),
+  trackDebits: z.boolean().optional(),
+  color: z.string().max(20).nullable().optional(),
+  position: z.number().int().optional(),
+});
+export const accountPatch = accountInput.omit({ balanceCents: true }).partial();
+
+const recurringFields = debitFields.extend({
+  intervalMonths: z
+    .number()
+    .int()
+    .refine((n) => (INTERVALS as readonly number[]).includes(n))
+    .optional(),
+  startMonth: monthKey.optional(),
+  active: z.boolean().optional(),
+});
+export const recurringInput = recurringFields.refine(...lastDayRule);
+export const recurringPatch = recurringFields.partial().refine(...lastDayRule);
+
+export const oneOffInput = debitFields.extend({ accountId: z.string().uuid() }).refine(...lastDayRule);
+export const entryPatch = debitFields
+  .partial()
+  .extend({ done: z.boolean().optional(), month: monthKey.optional() })
+  .refine(...lastDayRule);
