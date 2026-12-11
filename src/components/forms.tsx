@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FocusEvent, type ReactNode } from "react";
 import { CATEGORIES, CATEGORY_LABELS, guessCategory, type Category } from "../../shared/categories";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
 import { parseAmountToCents } from "../../shared/money";
@@ -6,6 +6,31 @@ import type { Account } from "../../shared/types";
 
 const centsToInput = (c: number | undefined) =>
   c === undefined ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
+
+function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="mt-1 text-xs text-danger">
+      {children}
+    </p>
+  );
+}
+
+/** Erreurs affichées seulement une fois le champ quitté (blur) ou après une tentative d'envoi. */
+function useShowErrors() {
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [submitted, setSubmitted] = useState(false);
+  return {
+    show: (field: string) => submitted || !!touched[field],
+    // Un champ laissé vide au passage n'est signalé qu'à l'envoi, pour ne pas crier dès qu'on change de champ.
+    blur: (field: string) => (e: FocusEvent<HTMLInputElement>) => {
+      if (e.target.value.trim()) setTouched((t) => ({ ...t, [field]: true }));
+    },
+    submitAttempt: () => setSubmitted(true),
+  };
+}
+
+const amountError = (raw: string, cents: number | null) =>
+  cents !== null ? null : raw.trim() ? "Montant invalide (ex. 29,99)" : "Indique un montant";
 
 export type DebitFormValue = {
   label: string;
@@ -45,14 +70,21 @@ export function DebitForm({
   const amountCents = parseAmountToCents(amount);
   const dayNum = day ? Number(day) : null;
   const dayInvalid = dayNum !== null && (dayNum < 1 || dayNum > 31);
-  const valid = label.trim() && amountCents !== null && (dayNum === null || (dayNum >= 1 && dayNum <= 31)) && (!recurring || dayNum);
+  const errs = useShowErrors();
+  const errors = {
+    day: dayInvalid ? "Entre 1 et 31" : recurring && !dayNum ? "Un prélèvement mensuel a besoin d'un jour" : null,
+    label: label.trim() ? null : "Indique un libellé",
+    amount: amountError(amount, amountCents),
+  };
+  const showDay = dayInvalid || (!!errors.day && errs.show("day"));
+  const valid = !errors.day && !errors.label && !errors.amount;
 
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!valid) return;
+        if (!valid) return errs.submitAttempt();
         onSubmit({ label: label.trim(), dayOfMonth: dayNum, amountCents: amountCents!, category, accountId, recurring });
       }}
     >
@@ -82,10 +114,12 @@ export function DebitForm({
           </label>
           <input
             id="day"
-            className={`field text-center ${dayInvalid ? "border-danger" : ""}`}
+            className={`field text-center ${showDay ? "border-danger" : ""}`}
             inputMode="numeric"
             placeholder="xx"
-            aria-invalid={dayInvalid}
+            aria-invalid={showDay}
+            aria-describedby={showDay ? "day-error" : undefined}
+            onBlur={errs.blur("day")}
             value={day}
             onChange={(e) => {
               const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
@@ -94,7 +128,7 @@ export function DebitForm({
               setDay(digits);
             }}
           />
-          {dayInvalid && <p className="mt-1 text-xs text-danger">Entre 1 et 31</p>}
+          {showDay && <FieldError id="day-error">{errors.day}</FieldError>}
         </div>
         <div>
           <label className="label" htmlFor="label">
@@ -102,8 +136,11 @@ export function DebitForm({
           </label>
           <input
             id="label"
-            className="field"
+            className={`field ${errors.label && errs.show("label") ? "border-danger" : ""}`}
             placeholder="Orange, Loyer, Amazon Kdo…"
+            aria-invalid={!!errors.label && errs.show("label")}
+            aria-describedby={errors.label && errs.show("label") ? "label-error" : undefined}
+            onBlur={errs.blur("label")}
             value={label}
             autoFocus={!initial?.label}
             onChange={(e) => {
@@ -111,6 +148,7 @@ export function DebitForm({
               if (!categoryTouched) setCategory(guessCategory(e.target.value));
             }}
           />
+          {errors.label && errs.show("label") && <FieldError id="label-error">{errors.label}</FieldError>}
         </div>
       </div>
       {dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
@@ -123,14 +161,18 @@ export function DebitForm({
         <div className="relative">
           <input
             id="amount"
-            className="field pr-10 text-lg font-semibold tabular"
+            className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
             inputMode="decimal"
             placeholder="29,99"
+            aria-invalid={!!errors.amount && errs.show("amount")}
+            aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
+            onBlur={errs.blur("amount")}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
           <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
         </div>
+        {errors.amount && errs.show("amount") && <FieldError id="amount-error">{errors.amount}</FieldError>}
       </div>
       <div>
         <label className="label">Catégorie</label>
@@ -172,7 +214,7 @@ export function DebitForm({
             Supprimer
           </button>
         )}
-        <button className="btn-primary flex-1" disabled={!valid || pending}>
+        <button className="btn-primary flex-1" disabled={pending}>
           {submitLabel}
         </button>
       </div>
@@ -208,14 +250,21 @@ export function AccountForm({
   const [trackDebits, setTrackDebits] = useState(initial?.trackDebits ?? kind === "checking");
   const isNew = !initial?.id;
   const balanceCents = balance ? parseAmountToCents(balance) : undefined;
-  const valid = institution.trim() && name.trim() && balanceCents !== null;
+  const errs = useShowErrors();
+  const errors = {
+    institution: institution.trim() ? null : "Indique l'établissement",
+    name: name.trim() ? null : "Indique le nom du compte",
+    balance: balanceCents === null ? "Montant invalide (ex. 1 250,00)" : null,
+  };
+  const valid = !errors.institution && !errors.name && !errors.balance;
+  const bad = (f: keyof typeof errors) => !!errors[f] && errs.show(f);
 
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!valid) return;
+        if (!valid) return errs.submitAttempt();
         onSubmit({
           name: name.trim(),
           institution: institution.trim(),
@@ -231,12 +280,16 @@ export function AccountForm({
         </label>
         <input
           id="institution"
-          className="field"
+          className={`field ${bad("institution") ? "border-danger" : ""}`}
           list="institutions"
           placeholder="Crédit Mutuel, Revolut…"
+          aria-invalid={bad("institution")}
+          aria-describedby={bad("institution") ? "institution-error" : undefined}
+          onBlur={errs.blur("institution")}
           value={institution}
           onChange={(e) => setInstitution(e.target.value)}
         />
+        {bad("institution") && <FieldError id="institution-error">{errors.institution}</FieldError>}
         <datalist id="institutions">
           {INSTITUTION_SUGGESTIONS.map((i) => (
             <option key={i} value={i} />
@@ -249,11 +302,15 @@ export function AccountForm({
         </label>
         <input
           id="name"
-          className="field"
+          className={`field ${bad("name") ? "border-danger" : ""}`}
           placeholder="Compte courant, Livret Bleu, Prêt immo 1…"
+          aria-invalid={bad("name")}
+          aria-describedby={bad("name") ? "name-error" : undefined}
+          onBlur={errs.blur("name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
+        {bad("name") && <FieldError id="name-error">{errors.name}</FieldError>}
       </div>
       <div>
         <label className="label">Type</label>
@@ -282,12 +339,16 @@ export function AccountForm({
           </label>
           <input
             id="balance"
-            className="field tabular"
+            className={`field tabular ${bad("balance") ? "border-danger" : ""}`}
             inputMode="decimal"
             placeholder="0"
+            aria-invalid={bad("balance")}
+            aria-describedby={bad("balance") ? "balance-error" : undefined}
+            onBlur={errs.blur("balance")}
             value={balance}
             onChange={(e) => setBalance(e.target.value)}
           />
+          {bad("balance") && <FieldError id="balance-error">{errors.balance}</FieldError>}
         </div>
       )}
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
@@ -308,7 +369,7 @@ export function AccountForm({
             Archiver
           </button>
         )}
-        <button className="btn-primary flex-1" disabled={!valid || pending}>
+        <button className="btn-primary flex-1" disabled={pending}>
           {submitLabel}
         </button>
       </div>
@@ -327,12 +388,16 @@ export function BalanceForm({
 }) {
   const [value, setValue] = useState(centsToInput(account.balanceCents));
   const cents = parseAmountToCents(value);
+  const errs = useShowErrors();
+  const error = amountError(value, cents);
+  const bad = !!error && errs.show("bal");
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (cents !== null) onSubmit(cents);
+        if (cents === null) return errs.submitAttempt();
+        onSubmit(cents);
       }}
     >
       <div>
@@ -343,15 +408,19 @@ export function BalanceForm({
           <input
             id="bal"
             autoFocus
-            className="field pr-10 text-2xl font-semibold tabular"
+            className={`field pr-10 text-2xl font-semibold tabular ${bad ? "border-danger" : ""}`}
             inputMode="decimal"
+            aria-invalid={bad}
+            aria-describedby={bad ? "bal-error" : undefined}
+            onBlur={errs.blur("bal")}
             value={value}
             onChange={(e) => setValue(e.target.value)}
           />
           <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
         </div>
+        {bad && <FieldError id="bal-error">{error}</FieldError>}
       </div>
-      <button className="btn-primary w-full" disabled={cents === null || pending}>
+      <button className="btn-primary w-full" disabled={pending}>
         Enregistrer
       </button>
     </form>
