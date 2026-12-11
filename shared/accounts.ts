@@ -1,0 +1,81 @@
+export const ACCOUNT_KINDS = [
+  "checking",
+  "savings",
+  "life_insurance",
+  "pea",
+  "brokerage",
+  "crypto",
+  "real_estate",
+  "loan",
+  "other",
+] as const;
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
+
+export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
+  checking: "Compte courant",
+  savings: "Épargne (livret)",
+  life_insurance: "Assurance vie",
+  pea: "PEA",
+  brokerage: "Compte-titres",
+  crypto: "Crypto",
+  real_estate: "Bien immobilier",
+  loan: "Prêt / crédit",
+  other: "Autre",
+};
+
+export type AssetGroup = "cash" | "savings" | "investments" | "real_estate" | "debts" | "other";
+
+export const GROUP_LABELS: Record<AssetGroup, string> = {
+  cash: "Liquidités",
+  savings: "Épargne",
+  investments: "Placements",
+  real_estate: "Immobilier",
+  other: "Autres actifs",
+  debts: "Dettes",
+};
+
+export const GROUP_ORDER: AssetGroup[] = ["cash", "savings", "investments", "real_estate", "other", "debts"];
+
+export function groupOf(kind: AccountKind): AssetGroup {
+  switch (kind) {
+    case "checking":
+      return "cash";
+    case "savings":
+      return "savings";
+    case "life_insurance":
+    case "pea":
+    case "brokerage":
+    case "crypto":
+      return "investments";
+    case "real_estate":
+      return "real_estate";
+    case "loan":
+      return "debts";
+    default:
+      return "other";
+  }
+}
+
+/**
+ * Les prêts sont saisis en capital restant dû (positif) et comptent en négatif
+ * dans le patrimoine net.
+ */
+export function signedBalance(kind: AccountKind, balanceCents: number): number {
+  return kind === "loan" ? -Math.abs(balanceCents) : balanceCents;
+}
+
+export const INSTITUTION_SUGGESTIONS = [
+  "Crédit Mutuel",
+  "Revolut",
+  "Bourse Direct",
+  "MAAF Vie",
+  "Boursorama",
+  "BNP Paribas",
+  "Société Générale",
+  "Crédit Agricole",
+  "La Banque Postale",
+  "Caisse d'Épargne",
+  "Fortuneo",
+  "Trade Republic",
+  "Linxea",
+];
