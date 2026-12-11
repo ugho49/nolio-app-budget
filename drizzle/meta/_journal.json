@@ -8,6 +8,13 @@
       "when": 1797025536486,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797028048531,
+      "tag": "0001_recurrence_et_fin_de_mois",
+      "breakpoints": true
     }
   ]
 }

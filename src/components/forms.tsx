@@ -1,101 +1,202 @@
-import { useState } from "react";
+import { useState, type FocusEvent, type ReactNode } from "react";
 import { CATEGORIES, CATEGORY_LABELS, guessCategory, type Category } from "../../shared/categories";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
 import { parseAmountToCents } from "../../shared/money";
+import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
 import type { Account } from "../../shared/types";
 
 const centsToInput = (c: number | undefined) =>
   c === undefined ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
 
+function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="mt-1 text-xs text-danger">
+      {children}
+    </p>
+  );
+}
+
+/** Erreurs affichées seulement une fois le champ quitté (blur) ou après une tentative d'envoi. */
+function useShowErrors() {
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [submitted, setSubmitted] = useState(false);
+  return {
+    show: (field: string) => submitted || !!touched[field],
+    // Un champ laissé vide au passage n'est signalé qu'à l'envoi, pour ne pas crier dès qu'on change de champ.
+    blur: (field: string) => (e: FocusEvent<HTMLInputElement>) => {
+      if (e.target.value.trim()) setTouched((t) => ({ ...t, [field]: true }));
+    },
+    submitAttempt: () => setSubmitted(true),
+  };
+}
+
+const amountError = (raw: string, cents: number | null) =>
+  cents !== null ? null : raw.trim() ? "Montant invalide (ex. 29,99)" : "Indique un montant";
+
 export type DebitFormValue = {
   label: string;
   dayOfMonth: number | null;
+  lastDay: boolean;
   amountCents: number;
   category: Category;
-  accountId?: string;
-  recurring?: boolean;
+  /** Récurrent : fréquence et première échéance. */
+  intervalMonths?: number;
+  startMonth?: string;
+  /** Unique : mois du prélèvement, ou null si la date n'est pas encore connue. */
+  month?: string | null;
 };
 
-/** Formulaire d'une ligne "15 - Orange - 29€" (ponctuelle ou récurrente). */
+/**
+ * Formulaire d'une ligne "15 - Orange - 29€".
+ * - recurring : modèle récurrent (fréquence + première échéance)
+ * - one_off : prélèvement unique, à date connue (mois + jour) ou inconnue
+ * - entry : une ligne récurrente d'un mois donné (jour, libellé, montant, catégorie)
+ */
 export function DebitForm({
+  mode,
   initial,
-  accounts,
-  allowRecurringChoice,
+  defaultMonth,
   submitLabel,
   onSubmit,
   onDelete,
   pending,
 }: {
+  mode: "recurring" | "one_off" | "entry";
   initial?: Partial<DebitFormValue>;
-  accounts?: Pick<Account, "id" | "name" | "institution">[];
-  allowRecurringChoice?: boolean;
+  /** Mois proposé par défaut (mois affiché) pour la première échéance ou la date d'un unique. */
+  defaultMonth?: string;
   submitLabel: string;
   onSubmit: (v: DebitFormValue) => void;
   onDelete?: () => void;
   pending?: boolean;
 }) {
+  const thisMonth = currentMonth();
+  const baseMonth = defaultMonth && defaultMonth > thisMonth ? defaultMonth : thisMonth;
   const [label, setLabel] = useState(initial?.label ?? "");
   const [day, setDay] = useState(initial?.dayOfMonth ? String(initial.dayOfMonth) : "");
+  const [lastDay, setLastDay] = useState(initial?.lastDay ?? false);
   const [amount, setAmount] = useState(centsToInput(initial?.amountCents));
   const [category, setCategory] = useState<Category>(initial?.category ?? "autre");
   const [categoryTouched, setCategoryTouched] = useState(!!initial?.category);
-  const [accountId, setAccountId] = useState(initial?.accountId ?? accounts?.[0]?.id);
-  const [recurring, setRecurring] = useState(initial?.recurring ?? false);
+  const [intervalMonths, setIntervalMonths] = useState(initial?.intervalMonths ?? 1);
+  const [startMonth, setStartMonth] = useState(initial?.startMonth ?? baseMonth);
+  const [dated, setDated] = useState(initial ? initial.month != null : true);
+  const [month, setMonth] = useState(initial?.month ?? baseMonth);
 
+  const showDay = mode !== "one_off" || dated;
   const amountCents = parseAmountToCents(amount);
   const dayNum = day ? Number(day) : null;
-  const valid = label.trim() && amountCents !== null && (dayNum === null || (dayNum >= 1 && dayNum <= 31)) && (!recurring || dayNum);
+  const dayInvalid = dayNum !== null && (dayNum < 1 || dayNum > 31);
+  const dayRequired = mode === "recurring" || (mode === "one_off" && dated);
+  const errs = useShowErrors();
+  const errors = {
+    day: !showDay
+      ? null
+      : dayInvalid
+        ? "Entre 1 et 31"
+        : dayRequired && !dayNum && !lastDay
+          ? "Indique un jour, ou coche « Dernier jour du mois »"
+          : null,
+    label: label.trim() ? null : "Indique un libellé",
+    amount: amountError(amount, amountCents),
+  };
+  const dayBad = dayInvalid || (!!errors.day && errs.show("day"));
+  const valid = !errors.day && !errors.label && !errors.amount;
+
+  const months = monthOptions(thisMonth, [startMonth, month]);
 
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!valid) return;
-        onSubmit({ label: label.trim(), dayOfMonth: dayNum, amountCents: amountCents!, category, accountId, recurring });
+        if (!valid) return errs.submitAttempt();
+        const base = {
+          label: label.trim(),
+          dayOfMonth: showDay && !lastDay ? dayNum : null,
+          lastDay: showDay && lastDay,
+          amountCents: amountCents!,
+          category,
+        };
+        if (mode === "recurring") onSubmit({ ...base, intervalMonths, startMonth });
+        else if (mode === "one_off") onSubmit({ ...base, month: dated ? month : null });
+        else onSubmit(base);
       }}
     >
-      {accounts && accounts.length > 1 && (
-        <div>
-          <label className="label">Compte</label>
-          <div className="flex flex-wrap gap-2">
-            {accounts.map((a) => (
-              <button
-                type="button"
-                key={a.id}
-                onClick={() => setAccountId(a.id)}
-                className={`rounded-full border px-3 py-1.5 text-sm ${
-                  accountId === a.id ? "border-forest bg-forest text-cream" : "border-line bg-white"
-                }`}
-              >
-                {a.institution} · {a.name}
-              </button>
-            ))}
-          </div>
+      {mode === "one_off" && (
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1" role="radiogroup" aria-label="Date du prélèvement">
+          {[
+            [true, "Date connue"],
+            [false, "Date inconnue"],
+          ].map(([v, text]) => (
+            <button
+              type="button"
+              key={String(v)}
+              role="radio"
+              aria-checked={dated === v}
+              onClick={() => setDated(v as boolean)}
+              className={`rounded-full px-3 py-2 text-sm font-medium ${dated === v ? "bg-forest text-cream" : "text-ink-muted"}`}
+            >
+              {text}
+            </button>
+          ))}
         </div>
       )}
-      <div className="grid grid-cols-[5rem_1fr] gap-3">
+      {mode === "one_off" && !dated && (
+        <p className="-mt-2 text-xs text-ink-muted">
+          Il reste dans le mois en cours, et passe au suivant tant qu'il n'est pas coché.
+        </p>
+      )}
+      {mode === "one_off" && dated && (
         <div>
-          <label className="label" htmlFor="day">
-            Jour
+          <label className="label" htmlFor="month">
+            Mois
           </label>
-          <input
-            id="day"
-            className="field text-center"
-            inputMode="numeric"
-            placeholder="xx"
-            value={day}
-            onChange={(e) => setDay(e.target.value.replace(/\D/g, "").slice(0, 2))}
-          />
+          <select id="month" className="field" value={month} onChange={(e) => setMonth(e.target.value)}>
+            {months.map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+              </option>
+            ))}
+          </select>
         </div>
+      )}
+      <div className={showDay ? "grid grid-cols-[5rem_1fr] gap-3" : ""}>
+        {showDay && (
+          <div>
+            <label className="label" htmlFor="day">
+              Jour
+            </label>
+            <input
+              id="day"
+              className={`field text-center disabled:opacity-50 ${dayBad ? "border-danger" : ""}`}
+              inputMode="numeric"
+              placeholder={lastDay ? "fin" : "xx"}
+              disabled={lastDay}
+              aria-invalid={dayBad}
+              aria-describedby={dayBad ? "day-error" : undefined}
+              onBlur={errs.blur("day")}
+              value={lastDay ? "" : day}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+                // Refuse ce qui ne peut pas être un jour du mois (32+, 00) au lieu de bloquer le bouton en silence.
+                if (digits.length === 2 && (Number(digits) < 1 || Number(digits) > 31)) return;
+                setDay(digits);
+              }}
+            />
+          </div>
+        )}
         <div>
           <label className="label" htmlFor="label">
             Libellé
           </label>
           <input
             id="label"
-            className="field"
+            className={`field ${errors.label && errs.show("label") ? "border-danger" : ""}`}
             placeholder="Orange, Loyer, Amazon Kdo…"
+            aria-invalid={!!errors.label && errs.show("label")}
+            aria-describedby={errors.label && errs.show("label") ? "label-error" : undefined}
+            onBlur={errs.blur("label")}
             value={label}
             autoFocus={!initial?.label}
             onChange={(e) => {
@@ -103,8 +204,62 @@ export function DebitForm({
               if (!categoryTouched) setCategory(guessCategory(e.target.value));
             }}
           />
+          {errors.label && errs.show("label") && <FieldError id="label-error">{errors.label}</FieldError>}
         </div>
       </div>
+      {showDay && (
+        <div className="-mt-2 space-y-1">
+          {dayBad && <FieldError id="day-error">{errors.day}</FieldError>}
+          <label className="flex w-fit items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-forest"
+              checked={lastDay}
+              onChange={(e) => {
+                setLastDay(e.target.checked);
+                if (e.target.checked) setDay("");
+              }}
+            />
+            Dernier jour du mois
+          </label>
+          {!lastDay && dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
+            <p className="text-xs text-ink-muted">Les mois plus courts, il tombera le dernier jour du mois.</p>
+          )}
+        </div>
+      )}
+      {mode === "recurring" && (
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="label" htmlFor="interval">
+              Fréquence
+            </label>
+            <select
+              id="interval"
+              className="field"
+              value={intervalMonths}
+              onChange={(e) => setIntervalMonths(Number(e.target.value))}
+            >
+              {INTERVALS.map((n) => (
+                <option key={n} value={n}>
+                  {INTERVAL_LABELS[n]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="start">
+              {intervalMonths === 1 ? "À partir de" : "Prochaine échéance"}
+            </label>
+            <select id="start" className="field" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
+              {months.map((m) => (
+                <option key={m} value={m}>
+                  {monthShortLabel(m)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
       <div>
         <label className="label" htmlFor="amount">
           Montant
@@ -112,14 +267,18 @@ export function DebitForm({
         <div className="relative">
           <input
             id="amount"
-            className="field pr-10 text-lg font-semibold tabular"
+            className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
             inputMode="decimal"
             placeholder="29,99"
+            aria-invalid={!!errors.amount && errs.show("amount")}
+            aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
+            onBlur={errs.blur("amount")}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
           <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
         </div>
+        {errors.amount && errs.show("amount") && <FieldError id="amount-error">{errors.amount}</FieldError>}
       </div>
       <div>
         <label className="label">Catégorie</label>
@@ -141,32 +300,25 @@ export function DebitForm({
           ))}
         </div>
       </div>
-      {allowRecurringChoice && (
-        <label className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
-          <span>
-            <span className="block font-medium">Tous les mois</span>
-            <span className="text-sm text-ink-muted">Sinon, dépense ponctuelle pour ce mois uniquement</span>
-          </span>
-          <input
-            type="checkbox"
-            className="size-5 accent-forest"
-            checked={recurring}
-            onChange={(e) => setRecurring(e.target.checked)}
-          />
-        </label>
-      )}
       <div className="flex gap-3 pt-1">
         {onDelete && (
           <button type="button" className="btn bg-white text-danger" onClick={onDelete} disabled={pending}>
             Supprimer
           </button>
         )}
-        <button className="btn-primary flex-1" disabled={!valid || pending}>
+        <button className="btn-primary flex-1" disabled={pending}>
           {submitLabel}
         </button>
       </div>
     </form>
   );
+}
+
+/** Mois proposés : du mois courant à deux ans, plus les mois déjà choisis s'ils sont passés. */
+function monthOptions(from: string, extra: string[]) {
+  const set = new Set(Array.from({ length: 25 }, (_, i) => shiftMonth(from, i)));
+  for (const m of extra) set.add(m);
+  return [...set].sort();
 }
 
 export type AccountFormValue = {
@@ -197,14 +349,21 @@ export function AccountForm({
   const [trackDebits, setTrackDebits] = useState(initial?.trackDebits ?? kind === "checking");
   const isNew = !initial?.id;
   const balanceCents = balance ? parseAmountToCents(balance) : undefined;
-  const valid = institution.trim() && name.trim() && balanceCents !== null;
+  const errs = useShowErrors();
+  const errors = {
+    institution: institution.trim() ? null : "Indique l'établissement",
+    name: name.trim() ? null : "Indique le nom du compte",
+    balance: balanceCents === null ? "Montant invalide (ex. 1 250,00)" : null,
+  };
+  const valid = !errors.institution && !errors.name && !errors.balance;
+  const bad = (f: keyof typeof errors) => !!errors[f] && errs.show(f);
 
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!valid) return;
+        if (!valid) return errs.submitAttempt();
         onSubmit({
           name: name.trim(),
           institution: institution.trim(),
@@ -220,12 +379,16 @@ export function AccountForm({
         </label>
         <input
           id="institution"
-          className="field"
+          className={`field ${bad("institution") ? "border-danger" : ""}`}
           list="institutions"
           placeholder="Crédit Mutuel, Revolut…"
+          aria-invalid={bad("institution")}
+          aria-describedby={bad("institution") ? "institution-error" : undefined}
+          onBlur={errs.blur("institution")}
           value={institution}
           onChange={(e) => setInstitution(e.target.value)}
         />
+        {bad("institution") && <FieldError id="institution-error">{errors.institution}</FieldError>}
         <datalist id="institutions">
           {INSTITUTION_SUGGESTIONS.map((i) => (
             <option key={i} value={i} />
@@ -238,11 +401,15 @@ export function AccountForm({
         </label>
         <input
           id="name"
-          className="field"
+          className={`field ${bad("name") ? "border-danger" : ""}`}
           placeholder="Compte courant, Livret Bleu, Prêt immo 1…"
+          aria-invalid={bad("name")}
+          aria-describedby={bad("name") ? "name-error" : undefined}
+          onBlur={errs.blur("name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
+        {bad("name") && <FieldError id="name-error">{errors.name}</FieldError>}
       </div>
       <div>
         <label className="label">Type</label>
@@ -271,12 +438,16 @@ export function AccountForm({
           </label>
           <input
             id="balance"
-            className="field tabular"
+            className={`field tabular ${bad("balance") ? "border-danger" : ""}`}
             inputMode="decimal"
             placeholder="0"
+            aria-invalid={bad("balance")}
+            aria-describedby={bad("balance") ? "balance-error" : undefined}
+            onBlur={errs.blur("balance")}
             value={balance}
             onChange={(e) => setBalance(e.target.value)}
           />
+          {bad("balance") && <FieldError id="balance-error">{errors.balance}</FieldError>}
         </div>
       )}
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
@@ -297,7 +468,7 @@ export function AccountForm({
             Archiver
           </button>
         )}
-        <button className="btn-primary flex-1" disabled={!valid || pending}>
+        <button className="btn-primary flex-1" disabled={pending}>
           {submitLabel}
         </button>
       </div>
@@ -316,12 +487,16 @@ export function BalanceForm({
 }) {
   const [value, setValue] = useState(centsToInput(account.balanceCents));
   const cents = parseAmountToCents(value);
+  const errs = useShowErrors();
+  const error = amountError(value, cents);
+  const bad = !!error && errs.show("bal");
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (cents !== null) onSubmit(cents);
+        if (cents === null) return errs.submitAttempt();
+        onSubmit(cents);
       }}
     >
       <div>
@@ -332,15 +507,19 @@ export function BalanceForm({
           <input
             id="bal"
             autoFocus
-            className="field pr-10 text-2xl font-semibold tabular"
+            className={`field pr-10 text-2xl font-semibold tabular ${bad ? "border-danger" : ""}`}
             inputMode="decimal"
+            aria-invalid={bad}
+            aria-describedby={bad ? "bal-error" : undefined}
+            onBlur={errs.blur("bal")}
             value={value}
             onChange={(e) => setValue(e.target.value)}
           />
           <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
         </div>
+        {bad && <FieldError id="bal-error">{error}</FieldError>}
       </div>
-      <button className="btn-primary w-full" disabled={cents === null || pending}>
+      <button className="btn-primary w-full" disabled={pending}>
         Enregistrer
       </button>
     </form>

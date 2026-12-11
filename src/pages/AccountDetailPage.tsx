@@ -3,11 +3,13 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronLeft, ClipboardPaste, Pencil, Plus } from "lucide-react";
 import { api } from "../lib/api";
-import { useAccounts, useInvalidateAll, useRecurring } from "../lib/queries";
+import { createDebit, dayText, entryToForm, updateEntry } from "../lib/debits";
+import { useAccounts, useInvalidateAll, useRecurring, useUpcoming } from "../lib/queries";
 import { ACCOUNT_KIND_LABELS, type AccountKind } from "../../shared/accounts";
 import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
-import type { RecurringDebit } from "../../shared/types";
+import { currentMonth, effectiveDay, INTERVAL_LABELS, monthLabel, monthShortLabel, nextOccurrence } from "../../shared/month";
+import type { MonthEntry, RecurringDebit } from "../../shared/types";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
@@ -18,12 +20,15 @@ export function AccountDetailPage() {
   const navigate = useNavigate();
   const accounts = useAccounts();
   const recurring = useRecurring(id);
+  const upcoming = useUpcoming(id);
   const invalidate = useInvalidateAll();
-  const [sheet, setSheet] = useState<"edit" | "balance" | "add" | "import" | null>(null);
+  const [sheet, setSheet] = useState<"edit" | "balance" | "add-recurring" | "add-one-off" | "import" | null>(null);
   const [editingDebit, setEditingDebit] = useState<RecurringDebit | null>(null);
+  const [editingEntry, setEditingEntry] = useState<MonthEntry | null>(null);
   const close = () => {
     setSheet(null);
     setEditingDebit(null);
+    setEditingEntry(null);
   };
   const done = () => {
     close();
@@ -46,18 +51,27 @@ export function AccountDetailPage() {
     onSuccess: done,
   });
   const addDebit = useMutation({
-    mutationFn: (v: DebitFormValue) =>
-      api(`/accounts/${id}/recurring`, {
-        method: "POST",
-        json: { label: v.label, dayOfMonth: v.dayOfMonth, amountCents: v.amountCents, category: v.category },
-      }),
+    mutationFn: ({ mode, v }: { mode: "recurring" | "one_off"; v: DebitFormValue }) => createDebit(id, mode, v),
     onSuccess: done,
   });
   const updateDebit = useMutation({
-    mutationFn: (v: Partial<DebitFormValue> & { id: string; active?: boolean }) => {
-      const { id: rid, recurring: _r, accountId: _a, ...json } = v;
-      return api(`/recurring/${rid}`, { method: "PATCH", json });
+    mutationFn: ({ debit, v }: { debit: RecurringDebit; v: Partial<DebitFormValue> & { active?: boolean } }) => {
+      const { intervalMonths, startMonth, month: _m, ...json } = v;
+      // On n'envoie la fréquence que si elle change : sinon le serveur régénèrerait les lignes déjà ajustées du mois.
+      const schedule = {
+        ...(intervalMonths !== undefined && intervalMonths !== debit.intervalMonths ? { intervalMonths } : {}),
+        ...(startMonth !== undefined && startMonth !== debit.startMonth ? { startMonth } : {}),
+      };
+      return api(`/recurring/${debit.id}`, { method: "PATCH", json: { ...json, ...schedule } });
     },
+    onSuccess: done,
+  });
+  const updateOneOff = useMutation({
+    mutationFn: ({ entry, v }: { entry: MonthEntry; v: DebitFormValue }) => updateEntry(entry, v),
+    onSuccess: done,
+  });
+  const deleteOneOff = useMutation({
+    mutationFn: (eid: string) => api(`/entries/${eid}`, { method: "DELETE" }),
     onSuccess: done,
   });
   const deleteDebit = useMutation({
@@ -70,7 +84,11 @@ export function AccountDetailPage() {
   if (!account) return <p className="p-4">Compte introuvable.</p>;
 
   const debits = recurring.data ?? [];
-  const monthlyTotal = debits.filter((d) => d.active).reduce((s, d) => s + d.amountCents, 0);
+  const oneOffs = upcoming.data ?? [];
+  const thisMonth = currentMonth();
+  // Équivalent mensuel : un prélèvement trimestriel compte pour un tiers.
+  const monthlyTotal = debits.filter((d) => d.active).reduce((s, d) => s + d.amountCents / d.intervalMonths, 0);
+  const hasNonMonthly = debits.some((d) => d.active && d.intervalMonths > 1);
 
   return (
     <div className="space-y-4 pt-2">
@@ -103,17 +121,18 @@ export function AccountDetailPage() {
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between px-5 pt-4 pb-2">
             <div>
-              <h2 className="font-semibold">Prélèvements mensuels</h2>
+              <h2 className="font-semibold">Récurrents</h2>
               <p className="text-sm text-ink-muted">
-                {formatCents(monthlyTotal)} / mois · {debits.filter((d) => d.active).length} lignes
+                {hasNonMonthly ? "≈ " : ""}
+                {formatCents(Math.round(monthlyTotal))} / mois · {debits.filter((d) => d.active).length} lignes
               </p>
             </div>
             <div className="flex gap-1">
               <button className="btn-ghost p-2" onClick={() => setSheet("import")} aria-label="Importer depuis Keep">
                 <ClipboardPaste className="size-5" />
               </button>
-              <button className="btn-soft p-2" onClick={() => setSheet("add")} aria-label="Ajouter un prélèvement">
-                <Plus className="size-5" />
+              <button className="btn-soft gap-1 px-3 py-2 text-sm" onClick={() => setSheet("add-recurring")}>
+                <Plus className="size-4" /> Récurrent
               </button>
             </div>
           </div>
@@ -131,10 +150,22 @@ export function AccountDetailPage() {
                 <li key={d.id} className={`flex items-center gap-3 px-4 py-2.5 ${d.active ? "" : "opacity-50"}`}>
                   <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingDebit(d)}>
                     <span className="w-7 text-center text-sm font-semibold text-ink-muted tabular">
-                      {d.dayOfMonth ?? "–"}
+                      {d.lastDay ? "fin" : (d.dayOfMonth ?? "–")}
                     </span>
                     <CategoryIcon category={d.category} />
-                    <span className="min-w-0 flex-1 truncate font-medium">{d.label}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{d.label}</span>
+                      {(d.intervalMonths > 1 || d.startMonth > thisMonth) && (
+                        <span className="block truncate text-xs text-ink-muted">
+                          {[
+                            d.intervalMonths > 1 && INTERVAL_LABELS[d.intervalMonths]?.toLowerCase(),
+                            `prochain : ${monthShortLabel(nextOccurrence(d, thisMonth))}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      )}
+                    </span>
                     <Money cents={d.amountCents} className="font-semibold" />
                   </button>
                 </li>
@@ -151,6 +182,46 @@ export function AccountDetailPage() {
         </section>
       )}
 
+      {account.trackDebits && (
+        <section className="card overflow-hidden">
+          <div className="flex items-center justify-between px-5 pt-4 pb-2">
+            <div>
+              <h2 className="font-semibold">Uniques à venir</h2>
+              <p className="text-sm text-ink-muted">
+                {oneOffs.length > 0
+                  ? `${formatCents(oneOffs.reduce((s, e) => s + e.amountCents, 0))} · ${oneOffs.length} ligne${oneOffs.length > 1 ? "s" : ""}`
+                  : "Rien de prévu"}
+              </p>
+            </div>
+            <button className="btn-soft gap-1 px-3 py-2 text-sm" onClick={() => setSheet("add-one-off")}>
+              <Plus className="size-4" /> Unique
+            </button>
+          </div>
+          {oneOffs.length > 0 && (
+            <ul className="divide-y divide-line/70">
+              {oneOffs.map((e) => {
+                const dated = !!(e.dayOfMonth || e.lastDay);
+                return (
+                  <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingEntry(e)}>
+                      <CategoryIcon category={e.category} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{e.label}</span>
+                        <span className="text-xs text-ink-muted">
+                          {dated ? `${monthLabel(e.month).toLowerCase()} · ${dayText(e, effectiveDay(e, e.month))}` : "date inconnue"}
+                        </span>
+                      </span>
+                      <Money cents={e.amountCents} className="font-semibold" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {oneOffs.length === 0 && <div className="pb-3" />}
+        </section>
+      )}
+
       <Sheet open={sheet === "edit"} onClose={close} title="Modifier le compte">
         <AccountForm
           initial={account}
@@ -163,27 +234,54 @@ export function AccountDetailPage() {
       <Sheet open={sheet === "balance"} onClose={close} title="Mettre à jour le solde">
         <BalanceForm account={account} pending={saveBalance.isPending} onSubmit={(c) => saveBalance.mutate(c)} />
       </Sheet>
-      <Sheet open={sheet === "add"} onClose={close} title="Nouveau prélèvement mensuel">
-        <DebitForm submitLabel="Ajouter" pending={addDebit.isPending} onSubmit={(v) => addDebit.mutate(v)} />
+      <Sheet open={sheet === "add-recurring"} onClose={close} title="Nouveau prélèvement récurrent">
+        <DebitForm
+          mode="recurring"
+          submitLabel="Ajouter"
+          pending={addDebit.isPending}
+          onSubmit={(v) => addDebit.mutate({ mode: "recurring", v })}
+        />
       </Sheet>
-      <Sheet open={!!editingDebit} onClose={close} title="Prélèvement mensuel">
+      <Sheet open={sheet === "add-one-off"} onClose={close} title="Nouveau prélèvement unique">
+        <DebitForm
+          mode="one_off"
+          submitLabel="Ajouter"
+          pending={addDebit.isPending}
+          onSubmit={(v) => addDebit.mutate({ mode: "one_off", v })}
+        />
+      </Sheet>
+      <Sheet open={!!editingDebit} onClose={close} title="Prélèvement récurrent">
         {editingDebit && (
           <>
             <DebitForm
               key={editingDebit.id}
+              mode="recurring"
               initial={editingDebit}
               submitLabel="Enregistrer"
               pending={updateDebit.isPending || deleteDebit.isPending}
-              onSubmit={(v) => updateDebit.mutate({ ...v, id: editingDebit.id })}
+              onSubmit={(v) => updateDebit.mutate({ debit: editingDebit, v })}
               onDelete={() => deleteDebit.mutate(editingDebit.id)}
             />
             <button
               className="btn-ghost mt-2 w-full"
-              onClick={() => updateDebit.mutate({ id: editingDebit.id, active: !editingDebit.active })}
+              onClick={() => updateDebit.mutate({ debit: editingDebit, v: { active: !editingDebit.active } })}
             >
-              {editingDebit.active ? "Mettre en pause (ne plus l'ajouter chaque mois)" : "Réactiver"}
+              {editingDebit.active ? "Mettre en pause (ne plus l'ajouter)" : "Réactiver"}
             </button>
           </>
+        )}
+      </Sheet>
+      <Sheet open={!!editingEntry} onClose={close} title="Prélèvement unique">
+        {editingEntry && (
+          <DebitForm
+            key={editingEntry.id}
+            mode="one_off"
+            initial={entryToForm(editingEntry)}
+            submitLabel="Enregistrer"
+            pending={updateOneOff.isPending || deleteOneOff.isPending}
+            onSubmit={(v) => updateOneOff.mutate({ entry: editingEntry, v })}
+            onDelete={() => deleteOneOff.mutate(editingEntry.id)}
+          />
         )}
       </Sheet>
       <Sheet open={sheet === "import"} onClose={close} title="Importer depuis Google Keep">
@@ -204,7 +302,8 @@ function KeepImport({ accountId, onDone }: { accountId: string; onDone: () => vo
     <div className="space-y-4">
       <p className="text-sm text-ink-muted">
         Copie le contenu de ta note (une ligne par dépense, ex. <code>15 - Orange - 29€</code>). Les lignes avec un jour
-        deviennent des prélèvements mensuels, les lignes en <code>xx</code> des dépenses ponctuelles de ce mois. Les cases
+        deviennent des prélèvements récurrents mensuels, les lignes en <code>xx</code> des prélèvements uniques à date
+        inconnue. Les cases
         déjà cochées sont reprises.
       </p>
       <textarea

@@ -3,8 +3,9 @@ import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { api } from "../lib/api";
+import { createDebit, dayText, entryToForm, updateEntry as patchEntry } from "../lib/debits";
 import { useInvalidateAll, useMonth, useToggleEntry } from "../lib/queries";
-import { currentMonth, daysInMonth, monthLabel, shiftMonth, todayDay } from "../../shared/month";
+import { currentMonth, effectiveDay, monthLabel, shiftMonth, todayDay } from "../../shared/month";
 import type { MonthEntry, MonthView } from "../../shared/types";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { Money } from "../components/Money";
@@ -12,6 +13,7 @@ import { Ring } from "../components/Ring";
 import { Sheet } from "../components/Sheet";
 import { EmptyState, Mascot } from "../components/Mascot";
 import { DebitForm, type DebitFormValue } from "../components/forms";
+import { AddDebitChoice, type AddMode } from "../components/AddDebitChoice";
 
 type AccountWithEntries = MonthView["accounts"][number];
 
@@ -21,7 +23,7 @@ export function MonthPage() {
   const thisMonth = currentMonth();
   const [month, setMonth] = useState(thisMonth);
   const { data, isPending } = useMonth(month);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<{ account: AccountWithEntries; mode: AddMode | null } | null>(null);
   const [editing, setEditing] = useState<MonthEntry | null>(null);
   const invalidate = useInvalidateAll();
 
@@ -32,22 +34,15 @@ export function MonthPage() {
   const ratio = total > 0 ? done / total : 0;
 
   const addEntry = useMutation({
-    mutationFn: async (v: DebitFormValue) => {
-      const body = { label: v.label, dayOfMonth: v.dayOfMonth, amountCents: v.amountCents, category: v.category };
-      if (v.recurring) return api(`/accounts/${v.accountId}/recurring`, { method: "POST", json: body });
-      return api(`/months/${month}/entries`, { method: "POST", json: { ...body, accountId: v.accountId } });
-    },
+    mutationFn: ({ accountId, mode, v }: { accountId: string; mode: AddMode; v: DebitFormValue }) =>
+      createDebit(accountId, mode, v),
     onSuccess: () => {
-      setAdding(false);
+      setAdding(null);
       invalidate();
     },
   });
   const updateEntry = useMutation({
-    mutationFn: (v: DebitFormValue & { id: string }) =>
-      api(`/entries/${v.id}`, {
-        method: "PATCH",
-        json: { label: v.label, dayOfMonth: v.dayOfMonth, amountCents: v.amountCents, category: v.category },
-      }),
+    mutationFn: ({ entry, v }: { entry: MonthEntry; v: DebitFormValue }) => patchEntry(entry, v),
     onSuccess: () => {
       setEditing(null);
       invalidate();
@@ -129,50 +124,69 @@ export function MonthPage() {
             <EmptyState mood="sleepy" title="Rien de prévu ce mois-ci">
               {month < thisMonth
                 ? "Nolio n'a pas d'historique pour ce mois."
-                : "Ajoute tes prélèvements récurrents depuis l'onglet Comptes, ou une dépense avec le bouton +."}
+                : "Ajoute un prélèvement avec le bouton + d'un compte."}
             </EmptyState>
           )}
 
-          {all.length > 0 && data.accounts.map((a) => (
-            <AccountBlock key={a.id} account={a} month={month} isCurrent={month === thisMonth} onEdit={setEditing} />
+          {data.accounts.map((a) => (
+            <AccountBlock
+              key={a.id}
+              account={a}
+              month={month}
+              isCurrent={month === thisMonth}
+              onEdit={setEditing}
+              onAdd={() => setAdding({ account: a, mode: null })}
+            />
           ))}
         </>
       )}
 
-      {data && data.accounts.length > 0 && (
-        <button
-          className="btn-primary fixed right-5 bottom-24 z-30 size-14 rounded-full p-0 shadow-lg"
-          onClick={() => setAdding(true)}
-          aria-label="Ajouter une dépense"
-        >
-          <Plus className="size-6" />
-        </button>
-      )}
-
-      <Sheet open={adding} onClose={() => setAdding(false)} title="Nouvelle dépense">
-        <DebitForm
-          accounts={data?.accounts}
-          allowRecurringChoice
-          submitLabel="Ajouter"
-          pending={addEntry.isPending}
-          onSubmit={(v) => addEntry.mutate(v)}
-        />
+      <Sheet
+        open={!!adding}
+        onClose={() => setAdding(null)}
+        title={
+          adding?.mode === "recurring"
+            ? "Nouveau prélèvement récurrent"
+            : adding?.mode === "one_off"
+              ? "Nouveau prélèvement unique"
+              : `Ajouter · ${adding?.account.name ?? ""}`
+        }
+      >
+        {adding &&
+          (adding.mode === null ? (
+            <AddDebitChoice onChoose={(mode) => setAdding({ ...adding, mode })} />
+          ) : (
+            <>
+              <p className="-mt-2 mb-4 text-sm text-ink-muted">
+                {adding.account.institution} · {adding.account.name}
+              </p>
+              <DebitForm
+                key={adding.mode}
+                mode={adding.mode}
+                defaultMonth={month}
+                submitLabel="Ajouter"
+                pending={addEntry.isPending}
+                onSubmit={(v) => addEntry.mutate({ accountId: adding.account.id, mode: adding.mode!, v })}
+              />
+            </>
+          ))}
       </Sheet>
       <Sheet open={!!editing} onClose={() => setEditing(null)} title="Modifier la ligne">
         {editing && (
           <>
             {editing.kind === "recurring" && (
               <p className="mb-4 rounded-2xl bg-gold-100 px-4 py-3 text-sm">
-                Ligne récurrente : la modification ne s'applique qu'à ce mois. Pour la changer tous les mois, passe par
-                l'onglet Comptes.
+                Prélèvement récurrent : la modification ne s'applique qu'à ce mois. Pour le changer à chaque échéance,
+                passe par l'onglet Comptes.
               </p>
             )}
             <DebitForm
               key={editing.id}
-              initial={{ ...editing, category: editing.category }}
+              mode={editing.kind === "one_off" ? "one_off" : "entry"}
+              initial={entryToForm(editing)}
               submitLabel="Enregistrer"
               pending={updateEntry.isPending || deleteEntry.isPending}
-              onSubmit={(v) => updateEntry.mutate({ ...v, id: editing.id })}
+              onSubmit={(v) => updateEntry.mutate({ entry: editing, v })}
               onDelete={() => deleteEntry.mutate(editing.id)}
             />
           </>
@@ -187,17 +201,18 @@ function AccountBlock({
   month,
   isCurrent,
   onEdit,
+  onAdd,
 }: {
   account: AccountWithEntries;
   month: string;
   isCurrent: boolean;
   onEdit: (e: MonthEntry) => void;
+  onAdd: () => void;
 }) {
   const toggle = useToggleEntry(month);
   const pending = account.entries.filter((e) => !e.doneAt);
   const remaining = sum(pending);
   const today = isCurrent ? todayDay() : month < currentMonth() ? 99 : 0;
-  const lastDay = daysInMonth(month);
 
   return (
     <section className="card overflow-hidden">
@@ -206,26 +221,31 @@ function AccountBlock({
           <div className="text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
           <h3 className="truncate font-semibold">{account.name}</h3>
         </div>
-        <div className="text-right text-sm">
-          <div className="text-ink-muted">
-            reste <Money cents={remaining} className="font-semibold text-ink" />
-          </div>
-          {account.balanceUpdatedAt && (
-            <div className="text-xs text-ink-muted">
-              fin de mois ≈ <Money cents={account.balanceCents - remaining} />
+        <div className="flex items-end gap-2">
+          <div className="text-right text-sm">
+            <div className="text-ink-muted">
+              reste <Money cents={remaining} className="font-semibold text-ink" />
             </div>
-          )}
+            {account.balanceUpdatedAt && (
+              <div className="text-xs text-ink-muted">
+                fin de mois ≈ <Money cents={account.balanceCents - remaining} />
+              </div>
+            )}
+          </div>
+          <button className="btn-soft size-9 shrink-0 rounded-full p-0" onClick={onAdd} aria-label={`Ajouter un prélèvement sur ${account.name}`}>
+            <Plus className="size-5" />
+          </button>
         </div>
       </div>
       {account.entries.length === 0 ? (
         <p className="px-5 pb-5 text-sm text-ink-muted">
-          Rien de prévu. Ajoute des prélèvements récurrents depuis l'onglet Comptes.
+          Rien de prévu. Touche + pour ajouter un prélèvement.
         </p>
       ) : (
         <ul className="divide-y divide-line/70">
           {account.entries.map((e) => {
             const isDone = !!e.doneAt;
-            const day = e.dayOfMonth ? Math.min(e.dayOfMonth, lastDay) : null;
+            const day = effectiveDay(e, month);
             const late = !isDone && day !== null && day < today;
             return (
               <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
@@ -243,8 +263,8 @@ function AccountBlock({
                   <span className={`min-w-0 flex-1 ${isDone ? "text-ink-muted line-through decoration-ink/30" : ""}`}>
                     <span className="block truncate font-medium">{e.label}</span>
                     <span className="text-xs text-ink-muted">
-                      {day ? `le ${day}` : "date libre"}
-                      {e.kind === "one_off" && <span className="ml-2 rounded-full bg-gold-100 px-2 py-0.5">ponctuel</span>}
+                      <span className="whitespace-nowrap">{dayText(e, day)}</span>
+                      {e.kind === "one_off" && <span className="ml-2 rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
                       {late && <span className="ml-2 text-[#a87a2c]">pas encore passé</span>}
                     </span>
                   </span>

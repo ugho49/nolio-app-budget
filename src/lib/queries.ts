@@ -7,6 +7,7 @@ export const qk = {
   accounts: ["accounts"] as const,
   month: (m: string) => ["month", m] as const,
   recurring: (accountId: string) => ["recurring", accountId] as const,
+  upcoming: (accountId: string) => ["upcoming", accountId] as const,
   networth: ["networth"] as const,
 };
 
@@ -18,6 +19,9 @@ export const useNetWorth = () => useQuery({ queryKey: qk.networth, queryFn: () =
 export const useRecurring = (accountId: string) =>
   useQuery({ queryKey: qk.recurring(accountId), queryFn: () => api<RecurringDebit[]>(`/accounts/${accountId}/recurring`) });
 
+export const useUpcoming = (accountId: string) =>
+  useQuery({ queryKey: qk.upcoming(accountId), queryFn: () => api<MonthEntry[]>(`/accounts/${accountId}/upcoming`) });
+
 /** Invalide tout ce qui dépend des comptes / prélèvements après une écriture. */
 export function useInvalidateAll() {
   const qc = useQueryClient();
@@ -26,6 +30,7 @@ export function useInvalidateAll() {
       qc.invalidateQueries({ queryKey: qk.accounts }),
       qc.invalidateQueries({ queryKey: ["month"] }),
       qc.invalidateQueries({ queryKey: ["recurring"] }),
+      qc.invalidateQueries({ queryKey: ["upcoming"] }),
       qc.invalidateQueries({ queryKey: qk.networth }),
     ]);
 }

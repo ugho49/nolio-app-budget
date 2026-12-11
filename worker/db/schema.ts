@@ -83,7 +83,7 @@ export const balanceSnapshots = pgTable(
   (t) => [primaryKey({ columns: [t.accountId, t.date] }), index("snapshots_user_date_idx").on(t.userId, t.date)],
 );
 
-/** Modèle de prélèvement qui revient chaque mois ("15 - Orange - 29€"). */
+/** Modèle de prélèvement récurrent ("15 - Orange - 29€"), tous les intervalMonths mois à partir de startMonth. */
 export const recurringDebits = pgTable(
   "recurring_debits",
   {
@@ -96,8 +96,16 @@ export const recurringDebits = pgTable(
       .references(() => accounts.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
     dayOfMonth: smallint("day_of_month"),
+    /** Tombe le dernier jour du mois, quel qu'il soit (dayOfMonth est alors null). */
+    lastDay: boolean("last_day").notNull().default(false),
     amountCents: cents("amount_cents").notNull(),
     category: text("category").notNull().default("autre"),
+    /** 1 = tous les mois, 3 = tous les trimestres, 12 = tous les ans... */
+    intervalMonths: smallint("interval_months").notNull().default(1),
+    /** Mois de la première échéance (YYYY-MM). */
+    startMonth: text("start_month")
+      .notNull()
+      .default(sql`to_char(now() at time zone 'Europe/Paris', 'YYYY-MM')`),
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },
@@ -132,6 +140,7 @@ export const monthEntries = pgTable(
     recurringId: uuid("recurring_id").references(() => recurringDebits.id, { onDelete: "set null" }),
     label: text("label").notNull(),
     dayOfMonth: smallint("day_of_month"),
+    lastDay: boolean("last_day").notNull().default(false),
     amountCents: cents("amount_cents").notNull(),
     category: text("category").notNull().default("autre"),
     /** recurring | one_off */
