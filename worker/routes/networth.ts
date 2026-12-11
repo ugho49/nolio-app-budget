@@ -1,28 +1,12 @@
 import { Hono } from "hono";
-import { and, asc, eq, isNull } from "drizzle-orm";
-import { schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { signedBalance, type AccountKind } from "../../shared/accounts";
 import { netWorthHistory } from "../../shared/networth";
-import { toAccount } from "./accounts";
+import { toAccount } from "../repositories";
 
 export const networthRoutes = new Hono<AppEnv>().get("/", async (c) => {
-  const { user, db } = c.var;
-  const [accounts, snapshots] = await Promise.all([
-    db
-      .select()
-      .from(schema.accounts)
-      .where(and(eq(schema.accounts.userId, user.id), isNull(schema.accounts.archivedAt)))
-      .orderBy(asc(schema.accounts.position), asc(schema.accounts.createdAt)),
-    db
-      .select({
-        accountId: schema.balanceSnapshots.accountId,
-        date: schema.balanceSnapshots.date,
-        balanceCents: schema.balanceSnapshots.balanceCents,
-      })
-      .from(schema.balanceSnapshots)
-      .where(eq(schema.balanceSnapshots.userId, user.id)),
-  ]);
+  const { accounts: repo } = c.var.repos;
+  const [accounts, snapshots] = await Promise.all([repo.listActive(), repo.listSnapshots()]);
   let assets = 0;
   let debts = 0;
   for (const a of accounts) {

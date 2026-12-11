@@ -54,7 +54,12 @@ Scripts utiles : `bun run typecheck`, `bun run test`, `bun run build`, `bun run 
 
 ```
 shared/      logique partagée front/back (montants, mois, catégories, import Keep, patrimoine)
-worker/      API Hono (auth, comptes, mois, patrimoine) + schéma Drizzle
+worker/      API Hono
+  routes/        endpoints : validation zod, puis appel d'un service ou d'un repository
+  services/      logique sur plusieurs tables (ouverture d'un mois, récurrents, import Keep)
+  repositories/  accès base, un fichier par table, scopé par utilisateur
+  db/            schéma Drizzle et connexion
+tests/       tests unitaires (shared/) et d'intégration (tests/integration, avec DATABASE_URL)
 src/         front React (pages Mois, Patrimoine, Comptes, Profil)
 drizzle/     migrations SQL générées
 public/brand logos et mascotte (provisoires, extraits de la planche d'identité)

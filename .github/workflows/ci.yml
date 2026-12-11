@@ -26,10 +26,11 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Typecheck
         run: bun run typecheck
-      - name: Tests
-        run: bun run test
+      # Les tests d'intégration (tests/integration) tournent sur cette base migrée.
       - name: Migrations apply on a fresh Postgres
         run: bun run db:migrate
+      - name: Tests
+        run: bun run test
       - name: Migrations are up to date with the schema
         run: |
           bunx drizzle-kit generate --name ci-check

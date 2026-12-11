@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { inArray } from "drizzle-orm";
+import { createDb, schema } from "../../worker/db/client";
+import { createRepositories, usersRepository, type Repositories } from "../../worker/repositories";
+import { loadMonth } from "../../worker/services/months.service";
+import { createRecurring } from "../../worker/services/recurring.service";
+import { currentMonth, shiftMonth } from "../../shared/month";
+
+// Tests contre un vrai Postgres migré (la CI en fournit un) : `DATABASE_URL=… bun run test`.
+const url = process.env.DATABASE_URL;
+const TZ = "Europe/Paris";
+
+describe.skipIf(!url)("repositories (Postgres)", () => {
+  const { db, client } = createDb(url ?? "");
+  const userIds: string[] = [];
+  let alice: Repositories;
+  let bob: Repositories;
+  const thisMonth = currentMonth(TZ);
+
+  const newUser = async (name: string) => {
+    const u = await usersRepository(db).upsertFromGoogle({ sub: `test-${name}-${crypto.randomUUID()}`, email: `${name}@test` });
+    userIds.push(u.id);
+    return createRepositories(db, u.id);
+  };
+  const newAccount = (repos: Repositories) =>
+    repos.accounts.create({ name: "Courant", institution: "Banque", kind: "checking", trackDebits: true }, "2026-12-01");
+
+  beforeAll(async () => {
+    alice = await newUser("alice");
+    bob = await newUser("bob");
+  });
+  afterAll(async () => {
+    if (userIds.length) await db.delete(schema.users).where(inArray(schema.users.id, userIds));
+    await client.end();
+  });
+
+  it("isolates users: nobody reads or writes another user's data", async () => {
+    const account = await newAccount(alice);
+    const entry = await alice.entries.createOneOff({
+      accountId: account.id,
+      month: thisMonth,
+      label: "Impôts",
+      dayOfMonth: 15,
+      amountCents: 1000,
+      category: "impots",
+    });
+    const template = await alice.recurring.create(account.id, {
+      label: "Loyer",
+      dayOfMonth: 5,
+      amountCents: 85000,
+      category: "logement",
+      startMonth: thisMonth,
+    });
+    expect(entry && template).toBeTruthy();
+
+    expect((await bob.accounts.listActive()).map((a) => a.id)).not.toContain(account.id);
+    expect(await bob.accounts.exists(account.id)).toBe(false);
+    expect(await bob.accounts.update(account.id, { name: "Piraté" })).toBeNull();
+    expect(await bob.accounts.updateBalance(account.id, 1, "2026-12-01")).toBeNull();
+    expect(await bob.accounts.archive(account.id)).toBe(false);
+    expect(await bob.accounts.listSnapshots()).toEqual([]);
+
+    expect(await bob.recurring.listForAccount(account.id)).toEqual([]);
+    expect(await bob.recurring.get(template!.id)).toBeNull();
+    expect(await bob.recurring.update(template!.id, { amountCents: 1 })).toBeNull();
+    expect(await bob.recurring.delete(template!.id)).toBe(false);
+    expect(
+      await bob.recurring.create(account.id, { label: "X", dayOfMonth: 1, amountCents: 1, category: "autre", startMonth: thisMonth }),
+    ).toBeNull();
+
+    expect(await bob.entries.listForMonth(thisMonth)).toEqual([]);
+    expect(await bob.entries.listUpcomingOneOffs(account.id, thisMonth)).toEqual([]);
+    expect(await bob.entries.update(entry!.id, { done: true })).toBeNull();
+    expect(await bob.entries.delete(entry!.id)).toBe(false);
+    expect(
+      await bob.entries.createOneOff({ accountId: account.id, month: thisMonth, label: "X", dayOfMonth: null, amountCents: 1, category: "autre" }),
+    ).toBeNull();
+    expect(await bob.entries.claimMonth([account.id], shiftMonth(thisMonth, 5))).toEqual([]);
+
+    // Et Alice voit toujours tout, intact.
+    expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.name).toBe("Courant");
+    expect((await alice.entries.listForMonth(thisMonth)).map((e) => e.id)).toContain(entry!.id);
+  });
+
+  it("opens months with a quarterly template only where it falls", async () => {
+    const repos = await newUser("quarterly");
+    const account = await newAccount(repos);
+    const template = await createRecurring(
+      repos,
+      account.id,
+      { label: "Copro", dayOfMonth: null, lastDay: true, amountCents: 30000, category: "logement", intervalMonths: 3, startMonth: thisMonth },
+      TZ,
+    );
+    expect(template).toBeTruthy();
+    const has = async (offset: number) => {
+      const { entries } = await loadMonth(repos, shiftMonth(thisMonth, offset), TZ);
+      return entries.some((e) => e.recurringId === template!.id && e.lastDay);
+    };
+    expect([await has(0), await has(1), await has(2), await has(3), await has(6)]).toEqual([true, false, false, true, true]);
+    // Une seconde ouverture ne duplique rien.
+    const { entries } = await loadMonth(repos, thisMonth, TZ);
+    expect(entries.filter((e) => e.recurringId === template!.id)).toHaveLength(1);
+  });
+
+  it("carries undated, unchecked one-offs over to the current month", async () => {
+    const repos = await newUser("carry");
+    const account = await newAccount(repos);
+    const past = shiftMonth(thisMonth, -2);
+    const base = { accountId: account.id, month: past, amountCents: 100, category: "autre" as const };
+    const undated = await repos.entries.createOneOff({ ...base, label: "Sans date", dayOfMonth: null });
+    const done = await repos.entries.createOneOff({ ...base, label: "Sans date cochée", dayOfMonth: null, done: true });
+    const dated = await repos.entries.createOneOff({ ...base, label: "Datée", dayOfMonth: 3 });
+    const lastDay = await repos.entries.createOneOff({ ...base, label: "Fin de mois", dayOfMonth: null, lastDay: true });
+
+    // Ouvrir un mois qui n'est pas le mois courant ne reporte rien.
+    await loadMonth(repos, shiftMonth(thisMonth, 1), TZ);
+    expect((await repos.entries.listForMonth(past)).map((e) => e.id)).toContain(undated!.id);
+
+    const { entries } = await loadMonth(repos, thisMonth, TZ);
+    expect(entries.map((e) => e.id)).toContain(undated!.id);
+    expect((await repos.entries.listForMonth(past)).map((e) => e.id).sort()).toEqual(
+      [done!.id, dated!.id, lastDay!.id].sort(),
+    );
+    expect((await repos.entries.listUpcomingOneOffs(account.id, thisMonth)).map((e) => e.id)).toEqual([undated!.id]);
+  });
+});
