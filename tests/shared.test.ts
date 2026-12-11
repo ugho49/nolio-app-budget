@@ -25,6 +25,11 @@ describe("month", () => {
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
   });
   it("counts days", () => expect(daysInMonth("2028-02")).toBe(29));
+  it.each([
+    ["2027-02", 28],
+    ["2026-11", 30],
+    ["2026-12", 31],
+  ] as const)("counts days in %s", (m, n) => expect(daysInMonth(m)).toBe(n));
   it("uses the Paris time zone", () =>
     expect(currentMonth("Europe/Paris", new Date("2026-12-31T23:30:00Z"))).toBe("2027-01"));
 });

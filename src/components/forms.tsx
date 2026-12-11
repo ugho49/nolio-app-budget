@@ -44,6 +44,7 @@ export function DebitForm({
 
   const amountCents = parseAmountToCents(amount);
   const dayNum = day ? Number(day) : null;
+  const dayInvalid = dayNum !== null && (dayNum < 1 || dayNum > 31);
   const valid = label.trim() && amountCents !== null && (dayNum === null || (dayNum >= 1 && dayNum <= 31)) && (!recurring || dayNum);
 
   return (
@@ -81,12 +82,19 @@ export function DebitForm({
           </label>
           <input
             id="day"
-            className="field text-center"
+            className={`field text-center ${dayInvalid ? "border-danger" : ""}`}
             inputMode="numeric"
             placeholder="xx"
+            aria-invalid={dayInvalid}
             value={day}
-            onChange={(e) => setDay(e.target.value.replace(/\D/g, "").slice(0, 2))}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+              // Refuse ce qui ne peut pas être un jour du mois (32+, 00) au lieu de bloquer le bouton en silence.
+              if (digits.length === 2 && (Number(digits) < 1 || Number(digits) > 31)) return;
+              setDay(digits);
+            }}
           />
+          {dayInvalid && <p className="mt-1 text-xs text-danger">Entre 1 et 31</p>}
         </div>
         <div>
           <label className="label" htmlFor="label">
@@ -105,6 +113,9 @@ export function DebitForm({
           />
         </div>
       </div>
+      {dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
+        <p className="-mt-2 text-xs text-ink-muted">Les mois plus courts, il tombera le dernier jour du mois.</p>
+      )}
       <div>
         <label className="label" htmlFor="amount">
           Montant
