@@ -36,3 +36,50 @@ export function monthLabel(month: MonthKey): string {
   );
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Nombre de mois de `from` à `to` (négatif si `to` est avant). */
+export function monthsBetween(from: MonthKey, to: MonthKey): number {
+  const [fy, fm] = from.split("-").map(Number);
+  const [ty, tm] = to.split("-").map(Number);
+  return (ty - fy) * 12 + (tm - fm);
+}
+
+export type Schedule = { intervalMonths: number; startMonth: MonthKey };
+
+/** Un prélèvement récurrent tombe-t-il ce mois-ci ? (à partir de startMonth, tous les intervalMonths mois) */
+export function occursIn(schedule: Schedule, month: MonthKey): boolean {
+  const d = monthsBetween(schedule.startMonth, month);
+  return d >= 0 && d % Math.max(1, schedule.intervalMonths) === 0;
+}
+
+/** Prochain mois (>= from) où le prélèvement tombe. */
+export function nextOccurrence(schedule: Schedule, from: MonthKey): MonthKey {
+  const d = monthsBetween(schedule.startMonth, from);
+  if (d <= 0) return schedule.startMonth;
+  const step = Math.max(1, schedule.intervalMonths);
+  return shiftMonth(schedule.startMonth, Math.ceil(d / step) * step);
+}
+
+/** Jour effectif d'une ligne dans un mois donné (fin de mois, ou jour ramené au dernier jour des mois courts). */
+export function effectiveDay(e: { dayOfMonth: number | null; lastDay: boolean }, month: MonthKey): number | null {
+  const last = daysInMonth(month);
+  if (e.lastDay) return last;
+  return e.dayOfMonth ? Math.min(e.dayOfMonth, last) : null;
+}
+
+export const INTERVALS = [1, 2, 3, 6, 12] as const;
+export const INTERVAL_LABELS: Record<number, string> = {
+  1: "Tous les mois",
+  2: "Tous les 2 mois",
+  3: "Tous les 3 mois",
+  6: "Tous les 6 mois",
+  12: "Tous les ans",
+};
+
+/** "déc. 2026" : pour les listes déroulantes étroites. */
+export function monthShortLabel(month: MonthKey): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("fr-FR", { month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, 1)),
+  );
+}

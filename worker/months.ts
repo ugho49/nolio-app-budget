@@ -1,6 +1,21 @@
-import { and, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { schema, type Db } from "./db/client";
-import { currentMonth } from "../shared/month";
+import { currentMonth, occursIn } from "../shared/month";
+
+type Template = typeof schema.recurringDebits.$inferSelect;
+
+const entryFromTemplate = (t: Template, month: string) => ({
+  userId: t.userId,
+  accountId: t.accountId,
+  month,
+  recurringId: t.id,
+  label: t.label,
+  dayOfMonth: t.dayOfMonth,
+  lastDay: t.lastDay,
+  amountCents: t.amountCents,
+  category: t.category,
+  kind: "recurring",
+});
 
 /**
  * Génère la liste du mois à partir des modèles récurrents, une seule fois par compte et par mois
@@ -15,7 +30,7 @@ export async function ensureMonthOpened(db: Db, userId: string, accountIds: stri
     .returning({ accountId: schema.monthOpenings.accountId });
   if (claimed.length === 0) return;
 
-  const templates = await db
+  const all = await db
     .select()
     .from(schema.recurringDebits)
     .where(
@@ -28,54 +43,48 @@ export async function ensureMonthOpened(db: Db, userId: string, accountIds: stri
         ),
       ),
     );
+  const templates = all.filter((t) => occursIn(t, month));
   if (templates.length === 0) return;
   await db
     .insert(schema.monthEntries)
-    .values(
-      templates.map((t) => ({
-        userId,
-        accountId: t.accountId,
-        month,
-        recurringId: t.id,
-        label: t.label,
-        dayOfMonth: t.dayOfMonth,
-        amountCents: t.amountCents,
-        category: t.category,
-        kind: "recurring",
-      })),
-    )
+    .values(templates.map((t) => entryFromTemplate(t, month)))
     .onConflictDoNothing();
 }
 
-/** Ajoute un nouveau modèle aux mois déjà ouverts (mois courant et suivants). */
-export async function addTemplateToOpenMonths(
-  db: Db,
-  template: typeof schema.recurringDebits.$inferSelect,
-  timeZone: string,
-) {
+/** Ajoute un modèle aux mois déjà ouverts (mois courant et suivants) où il tombe. */
+export async function addTemplateToOpenMonths(db: Db, template: Template, timeZone: string) {
   const opened = await db
     .select({ month: schema.monthOpenings.month })
     .from(schema.monthOpenings)
     .where(
       and(eq(schema.monthOpenings.accountId, template.accountId), gte(schema.monthOpenings.month, currentMonth(timeZone))),
     );
-  if (opened.length === 0) return;
+  const months = opened.map((o) => o.month).filter((m) => occursIn(template, m));
+  if (months.length === 0) return;
   await db
     .insert(schema.monthEntries)
-    .values(
-      opened.map(({ month }) => ({
-        userId: template.userId,
-        accountId: template.accountId,
-        month,
-        recurringId: template.id,
-        label: template.label,
-        dayOfMonth: template.dayOfMonth,
-        amountCents: template.amountCents,
-        category: template.category,
-        kind: "recurring",
-      })),
-    )
+    .values(months.map((m) => entryFromTemplate(template, m)))
     .onConflictDoNothing();
+}
+
+/**
+ * Un prélèvement unique sans date qui n'est pas encore passé suit le mois courant : à l'ouverture du mois,
+ * ceux restés non cochés dans les mois précédents y sont déplacés.
+ */
+export async function carryOverUndatedOneOffs(db: Db, userId: string, month: string) {
+  await db
+    .update(schema.monthEntries)
+    .set({ month })
+    .where(
+      and(
+        eq(schema.monthEntries.userId, userId),
+        eq(schema.monthEntries.kind, "one_off"),
+        isNull(schema.monthEntries.doneAt),
+        isNull(schema.monthEntries.dayOfMonth),
+        eq(schema.monthEntries.lastDay, false),
+        lt(schema.monthEntries.month, month),
+      ),
+    );
 }
 
 /** Répercute la modification d'un modèle sur les lignes pas encore passées du mois courant et des suivants. */

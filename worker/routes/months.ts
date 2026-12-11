@@ -4,17 +4,24 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { CATEGORIES } from "../../shared/categories";
-import { MONTH_RE } from "../../shared/month";
-import { ensureMonthOpened } from "../months";
+import { currentMonth, MONTH_RE } from "../../shared/month";
+import { carryOverUndatedOneOffs, ensureMonthOpened } from "../months";
 import { parseBody } from "../util";
 import { toAccount } from "./accounts";
 
-const entryInput = z.object({
+const entryFields = z.object({
   label: z.string().trim().min(1).max(120),
   dayOfMonth: z.number().int().min(1).max(31).nullable(),
+  lastDay: z.boolean().optional(),
   amountCents: z.number().int(),
   category: z.enum(CATEGORIES),
 });
+/** « Dernier jour du mois » remplace le jour : les deux ensemble n'ont pas de sens. */
+const lastDayRule = (v: { dayOfMonth?: number | null; lastDay?: boolean }) => !(v.lastDay && v.dayOfMonth != null);
+const lastDayError = { message: "dayOfMonth must be null when lastDay is true", path: ["dayOfMonth"] };
+
+/** Tri : jour effectif, « fin de mois » comptant pour 31, les lignes sans date à la fin. */
+export const entryDayOrder = sql`case when ${schema.monthEntries.lastDay} then 31 else ${schema.monthEntries.dayOfMonth} end asc nulls last`;
 
 export const monthRoutes = new Hono<AppEnv>()
   .get("/:month", async (c) => {
@@ -39,11 +46,12 @@ export const monthRoutes = new Hono<AppEnv>()
       month,
       user.timeZone,
     );
+    if (month === currentMonth(user.timeZone)) await carryOverUndatedOneOffs(db, user.id, month);
     const entries = await db
       .select()
       .from(schema.monthEntries)
       .where(and(eq(schema.monthEntries.userId, user.id), eq(schema.monthEntries.month, month)))
-      .orderBy(sql`${schema.monthEntries.dayOfMonth} asc nulls last`, asc(schema.monthEntries.createdAt));
+      .orderBy(entryDayOrder, asc(schema.monthEntries.createdAt));
     return c.json({
       month,
       accounts: accounts.map((a) => ({
@@ -55,7 +63,7 @@ export const monthRoutes = new Hono<AppEnv>()
   .post("/:month/entries", async (c) => {
     const month = c.req.param("month");
     if (!MONTH_RE.test(month)) return c.json({ error: "invalid_month" }, 400);
-    const input = await parseBody(c, entryInput.extend({ accountId: z.string().uuid() }));
+    const input = await parseBody(c, entryFields.extend({ accountId: z.string().uuid() }).refine(lastDayRule, lastDayError));
     const { user, db } = c.var;
     const [account] = await db
       .select({ id: schema.accounts.id })
@@ -71,7 +79,13 @@ export const monthRoutes = new Hono<AppEnv>()
 
 export const entryRoutes = new Hono<AppEnv>()
   .patch("/:id", async (c) => {
-    const { done, ...fields } = await parseBody(c, entryInput.partial().extend({ done: z.boolean().optional() }));
+    const { done, ...fields } = await parseBody(
+      c,
+      entryFields
+        .partial()
+        .extend({ done: z.boolean().optional(), month: z.string().regex(MONTH_RE).optional() })
+        .refine(lastDayRule, lastDayError),
+    );
     const [entry] = await c.var.db
       .update(schema.monthEntries)
       .set({ ...fields, ...(done !== undefined ? { doneAt: done ? new Date() : null } : {}) })
@@ -87,7 +101,7 @@ export const entryRoutes = new Hono<AppEnv>()
     return rows.length ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });
 
-function toEntry(e: typeof schema.monthEntries.$inferSelect) {
+export function toEntry(e: typeof schema.monthEntries.$inferSelect) {
   return {
     id: e.id,
     accountId: e.accountId,
@@ -95,6 +109,7 @@ function toEntry(e: typeof schema.monthEntries.$inferSelect) {
     recurringId: e.recurringId,
     label: e.label,
     dayOfMonth: e.dayOfMonth,
+    lastDay: e.lastDay,
     amountCents: e.amountCents,
     category: e.category,
     kind: e.kind,

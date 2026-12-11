@@ -1,13 +1,14 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { ACCOUNT_KINDS } from "../../shared/accounts";
 import { CATEGORIES } from "../../shared/categories";
 import { parseKeepNote } from "../../shared/keep-import";
-import { currentMonth } from "../../shared/month";
+import { currentMonth, INTERVALS, MONTH_RE } from "../../shared/month";
 import { addTemplateToOpenMonths, ensureMonthOpened, pendingEntriesOf } from "../months";
+import { entryDayOrder, toEntry } from "./months";
 import { parseBody, todayIn } from "../util";
 
 const accountInput = z.object({
@@ -20,13 +21,24 @@ const accountInput = z.object({
   position: z.number().int().optional(),
 });
 
-const recurringInput = z.object({
+const recurringFields = z.object({
   label: z.string().trim().min(1).max(120),
   dayOfMonth: z.number().int().min(1).max(31).nullable(),
+  lastDay: z.boolean().optional(),
   amountCents: z.number().int(),
   category: z.enum(CATEGORIES),
+  intervalMonths: z
+    .number()
+    .int()
+    .refine((n) => (INTERVALS as readonly number[]).includes(n))
+    .optional(),
+  startMonth: z.string().regex(MONTH_RE).optional(),
   active: z.boolean().optional(),
 });
+const lastDayRule = (v: { dayOfMonth?: number | null; lastDay?: boolean }) => !(v.lastDay && v.dayOfMonth != null);
+const lastDayError = { message: "dayOfMonth must be null when lastDay is true", path: ["dayOfMonth"] };
+const recurringInput = recurringFields.refine(lastDayRule, lastDayError);
+const recurringPatch = recurringFields.partial().refine(lastDayRule, lastDayError);
 
 export const accountRoutes = new Hono<AppEnv>()
   .get("/", async (c) => {
@@ -99,8 +111,32 @@ export const accountRoutes = new Hono<AppEnv>()
       .where(
         and(eq(schema.recurringDebits.accountId, c.req.param("id")), eq(schema.recurringDebits.userId, c.var.user.id)),
       )
-      .orderBy(asc(schema.recurringDebits.dayOfMonth), asc(schema.recurringDebits.label));
+      .orderBy(
+        sql`case when ${schema.recurringDebits.lastDay} then 31 else ${schema.recurringDebits.dayOfMonth} end asc nulls last`,
+        asc(schema.recurringDebits.label),
+      );
     return c.json(rows.map(toRecurring));
+  })
+  .get("/:id/upcoming", async (c) => {
+    // Prélèvements uniques pas encore passés : ce mois-ci et après, plus ceux sans date (qui suivent le mois courant).
+    const { user, db } = c.var;
+    const rows = await db
+      .select()
+      .from(schema.monthEntries)
+      .where(
+        and(
+          eq(schema.monthEntries.userId, user.id),
+          eq(schema.monthEntries.accountId, c.req.param("id")),
+          eq(schema.monthEntries.kind, "one_off"),
+          isNull(schema.monthEntries.doneAt),
+          or(
+            gte(schema.monthEntries.month, currentMonth(user.timeZone)),
+            and(isNull(schema.monthEntries.dayOfMonth), eq(schema.monthEntries.lastDay, false)),
+          ),
+        ),
+      )
+      .orderBy(asc(schema.monthEntries.month), entryDayOrder, asc(schema.monthEntries.createdAt));
+    return c.json(rows.map(toEntry));
   })
   .post("/:id/recurring", async (c) => {
     const input = await parseBody(c, recurringInput);
@@ -109,7 +145,7 @@ export const accountRoutes = new Hono<AppEnv>()
     if (!(await accountExists(db, accountId, user.id))) return c.json({ error: "not_found" }, 404);
     const [template] = await db
       .insert(schema.recurringDebits)
-      .values({ ...input, userId: user.id, accountId })
+      .values({ ...input, userId: user.id, accountId, startMonth: input.startMonth ?? currentMonth(user.timeZone) })
       .returning();
     await addTemplateToOpenMonths(db, template, user.timeZone);
     return c.json(toRecurring(template), 201);
@@ -173,7 +209,7 @@ export const accountRoutes = new Hono<AppEnv>()
 
 export const recurringRoutes = new Hono<AppEnv>()
   .patch("/:id", async (c) => {
-    const input = await parseBody(c, recurringInput.partial());
+    const input = await parseBody(c, recurringPatch);
     const { user, db } = c.var;
     const id = c.req.param("id");
     const [template] = await db
@@ -182,10 +218,15 @@ export const recurringRoutes = new Hono<AppEnv>()
       .where(and(eq(schema.recurringDebits.id, id), eq(schema.recurringDebits.userId, user.id)))
       .returning();
     if (!template) return c.json({ error: "not_found" }, 404);
-    if (input.active === false) {
+    const scheduleChanged = input.intervalMonths !== undefined || input.startMonth !== undefined;
+    if (input.active === false || (scheduleChanged && !template.active)) {
       await db.delete(schema.monthEntries).where(pendingEntriesOf(id, user.timeZone));
+    } else if (scheduleChanged) {
+      // Nouvelle fréquence : on régénère les lignes pas encore passées des mois ouverts.
+      await db.delete(schema.monthEntries).where(pendingEntriesOf(id, user.timeZone));
+      await addTemplateToOpenMonths(db, template, user.timeZone);
     } else {
-      const { active: _active, ...fields } = input;
+      const { active: _active, intervalMonths: _i, startMonth: _s, ...fields } = input;
       if (Object.keys(fields).length > 0) {
         await db.update(schema.monthEntries).set(fields).where(pendingEntriesOf(id, user.timeZone));
       }
@@ -235,8 +276,11 @@ function toRecurring(r: typeof schema.recurringDebits.$inferSelect) {
     accountId: r.accountId,
     label: r.label,
     dayOfMonth: r.dayOfMonth,
+    lastDay: r.lastDay,
     amountCents: r.amountCents,
     category: r.category,
+    intervalMonths: r.intervalMonths,
+    startMonth: r.startMonth,
     active: r.active,
   };
 }

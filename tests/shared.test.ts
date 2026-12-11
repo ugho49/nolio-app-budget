@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseAmountToCents, formatCents } from "../shared/money";
 import { parseKeepNote } from "../shared/keep-import";
-import { currentMonth, daysInMonth, shiftMonth } from "../shared/month";
+import { currentMonth, daysInMonth, effectiveDay, monthsBetween, nextOccurrence, occursIn, shiftMonth } from "../shared/month";
 import { guessCategory } from "../shared/categories";
 import { netWorthHistory } from "../shared/networth";
 
@@ -81,5 +81,46 @@ describe("net worth history", () => {
       { date: "2026-01-01", totalCents: 600 },
       { date: "2026-02-01", totalCents: 1100 },
     ]);
+  });
+});
+
+describe("recurrence", () => {
+  it("counts months between", () => {
+    expect(monthsBetween("2026-11", "2027-02")).toBe(3);
+    expect(monthsBetween("2027-02", "2026-11")).toBe(-3);
+  });
+  it("monthly occurs from the start month on", () => {
+    const s = { intervalMonths: 1, startMonth: "2027-01" };
+    expect(occursIn(s, "2026-12")).toBe(false);
+    expect(occursIn(s, "2027-01")).toBe(true);
+    expect(occursIn(s, "2027-08")).toBe(true);
+  });
+  it("quarterly occurs every 3 months across years", () => {
+    const s = { intervalMonths: 3, startMonth: "2026-11" };
+    expect(["2026-11", "2026-12", "2027-01", "2027-02", "2027-05"].map((m) => occursIn(s, m))).toEqual([
+      true,
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
+  it("yearly occurs once a year", () => {
+    const s = { intervalMonths: 12, startMonth: "2027-03" };
+    expect(occursIn(s, "2028-03")).toBe(true);
+    expect(occursIn(s, "2027-09")).toBe(false);
+  });
+  it("finds the next occurrence", () => {
+    const s = { intervalMonths: 6, startMonth: "2026-04" };
+    expect(nextOccurrence(s, "2026-12")).toBe("2027-04");
+    expect(nextOccurrence(s, "2026-10")).toBe("2026-10");
+    expect(nextOccurrence({ intervalMonths: 3, startMonth: "2027-02" }, "2026-12")).toBe("2027-02");
+  });
+  it("resolves the effective day", () => {
+    expect(effectiveDay({ dayOfMonth: null, lastDay: true }, "2027-02")).toBe(28);
+    expect(effectiveDay({ dayOfMonth: null, lastDay: true }, "2026-12")).toBe(31);
+    expect(effectiveDay({ dayOfMonth: 30, lastDay: false }, "2027-02")).toBe(28);
+    expect(effectiveDay({ dayOfMonth: 15, lastDay: false }, "2027-02")).toBe(15);
+    expect(effectiveDay({ dayOfMonth: null, lastDay: false }, "2027-02")).toBeNull();
   });
 });
