@@ -1,0 +1,237 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { useMutation } from "@tanstack/react-query";
+import { ChevronLeft, ClipboardPaste, Pencil, Plus } from "lucide-react";
+import { api } from "../lib/api";
+import { useAccounts, useInvalidateAll, useRecurring } from "../lib/queries";
+import { ACCOUNT_KIND_LABELS, type AccountKind } from "../../shared/accounts";
+import { parseKeepNote } from "../../shared/keep-import";
+import { formatCents } from "../../shared/money";
+import type { RecurringDebit } from "../../shared/types";
+import { CategoryIcon } from "../components/CategoryIcon";
+import { Money } from "../components/Money";
+import { Sheet } from "../components/Sheet";
+import { AccountForm, BalanceForm, DebitForm, type AccountFormValue, type DebitFormValue } from "../components/forms";
+
+export function AccountDetailPage() {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const accounts = useAccounts();
+  const recurring = useRecurring(id);
+  const invalidate = useInvalidateAll();
+  const [sheet, setSheet] = useState<"edit" | "balance" | "add" | "import" | null>(null);
+  const [editingDebit, setEditingDebit] = useState<RecurringDebit | null>(null);
+  const close = () => {
+    setSheet(null);
+    setEditingDebit(null);
+  };
+  const done = () => {
+    close();
+    invalidate();
+  };
+
+  const updateAccount = useMutation({
+    mutationFn: (v: Partial<AccountFormValue>) => api(`/accounts/${id}`, { method: "PATCH", json: v }),
+    onSuccess: done,
+  });
+  const archive = useMutation({
+    mutationFn: () => api(`/accounts/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      invalidate();
+      navigate("/comptes");
+    },
+  });
+  const saveBalance = useMutation({
+    mutationFn: (cents: number) => api(`/accounts/${id}/balance`, { method: "PUT", json: { balanceCents: cents } }),
+    onSuccess: done,
+  });
+  const addDebit = useMutation({
+    mutationFn: (v: DebitFormValue) =>
+      api(`/accounts/${id}/recurring`, {
+        method: "POST",
+        json: { label: v.label, dayOfMonth: v.dayOfMonth, amountCents: v.amountCents, category: v.category },
+      }),
+    onSuccess: done,
+  });
+  const updateDebit = useMutation({
+    mutationFn: (v: Partial<DebitFormValue> & { id: string; active?: boolean }) => {
+      const { id: rid, recurring: _r, accountId: _a, ...json } = v;
+      return api(`/recurring/${rid}`, { method: "PATCH", json });
+    },
+    onSuccess: done,
+  });
+  const deleteDebit = useMutation({
+    mutationFn: (rid: string) => api(`/recurring/${rid}`, { method: "DELETE" }),
+    onSuccess: done,
+  });
+
+  const account = accounts.data?.find((a) => a.id === id);
+  if (accounts.isPending) return <div className="card mt-2 h-40 animate-pulse" />;
+  if (!account) return <p className="p-4">Compte introuvable.</p>;
+
+  const debits = recurring.data ?? [];
+  const monthlyTotal = debits.filter((d) => d.active).reduce((s, d) => s + d.amountCents, 0);
+
+  return (
+    <div className="space-y-4 pt-2">
+      <Link to="/comptes" className="inline-flex items-center gap-1 text-sm text-ink-muted">
+        <ChevronLeft className="size-4" /> Comptes
+      </Link>
+      <section className="card p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
+            <h1 className="text-xl font-semibold">{account.name}</h1>
+            <div className="text-sm text-ink-muted">{ACCOUNT_KIND_LABELS[account.kind as AccountKind]}</div>
+          </div>
+          <button className="btn-ghost p-2" onClick={() => setSheet("edit")} aria-label="Modifier le compte">
+            <Pencil className="size-4" />
+          </button>
+        </div>
+        <button className="mt-4 w-full rounded-2xl bg-mint-50 p-4 text-left" onClick={() => setSheet("balance")}>
+          <div className="text-sm text-ink-muted">{account.kind === "loan" ? "Capital restant dû" : "Solde"}</div>
+          <Money cents={account.balanceCents} className="text-2xl font-semibold" />
+          <div className="text-xs text-ink-muted">
+            {account.balanceUpdatedAt
+              ? `Mis à jour le ${new Date(account.balanceUpdatedAt).toLocaleDateString("fr-FR")} · toucher pour modifier`
+              : "Toucher pour saisir le solde"}
+          </div>
+        </button>
+      </section>
+
+      {account.trackDebits ? (
+        <section className="card overflow-hidden">
+          <div className="flex items-center justify-between px-5 pt-4 pb-2">
+            <div>
+              <h2 className="font-semibold">Prélèvements mensuels</h2>
+              <p className="text-sm text-ink-muted">
+                {formatCents(monthlyTotal)} / mois · {debits.filter((d) => d.active).length} lignes
+              </p>
+            </div>
+            <div className="flex gap-1">
+              <button className="btn-ghost p-2" onClick={() => setSheet("import")} aria-label="Importer depuis Keep">
+                <ClipboardPaste className="size-5" />
+              </button>
+              <button className="btn-soft p-2" onClick={() => setSheet("add")} aria-label="Ajouter un prélèvement">
+                <Plus className="size-5" />
+              </button>
+            </div>
+          </div>
+          {debits.length === 0 ? (
+            <div className="px-5 pb-5 text-sm text-ink-muted">
+              Aucun prélèvement. Ajoute-les un par un ou{" "}
+              <button className="font-medium text-forest underline" onClick={() => setSheet("import")}>
+                colle ta note Google Keep
+              </button>
+              .
+            </div>
+          ) : (
+            <ul className="divide-y divide-line/70">
+              {debits.map((d) => (
+                <li key={d.id} className={`flex items-center gap-3 px-4 py-2.5 ${d.active ? "" : "opacity-50"}`}>
+                  <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingDebit(d)}>
+                    <span className="w-7 text-center text-sm font-semibold text-ink-muted tabular">
+                      {d.dayOfMonth ?? "–"}
+                    </span>
+                    <CategoryIcon category={d.category} />
+                    <span className="min-w-0 flex-1 truncate font-medium">{d.label}</span>
+                    <Money cents={d.amountCents} className="font-semibold" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <section className="card p-5 text-sm">
+          <p className="text-ink-muted">Le suivi mensuel des prélèvements n'est pas activé pour ce compte.</p>
+          <button className="btn-soft mt-3" onClick={() => updateAccount.mutate({ trackDebits: true })}>
+            Activer le suivi
+          </button>
+        </section>
+      )}
+
+      <Sheet open={sheet === "edit"} onClose={close} title="Modifier le compte">
+        <AccountForm
+          initial={account}
+          submitLabel="Enregistrer"
+          pending={updateAccount.isPending || archive.isPending}
+          onSubmit={({ balanceCents: _b, ...v }) => updateAccount.mutate(v)}
+          onDelete={() => confirm("Archiver ce compte ? Il disparaîtra du patrimoine.") && archive.mutate()}
+        />
+      </Sheet>
+      <Sheet open={sheet === "balance"} onClose={close} title="Mettre à jour le solde">
+        <BalanceForm account={account} pending={saveBalance.isPending} onSubmit={(c) => saveBalance.mutate(c)} />
+      </Sheet>
+      <Sheet open={sheet === "add"} onClose={close} title="Nouveau prélèvement mensuel">
+        <DebitForm submitLabel="Ajouter" pending={addDebit.isPending} onSubmit={(v) => addDebit.mutate(v)} />
+      </Sheet>
+      <Sheet open={!!editingDebit} onClose={close} title="Prélèvement mensuel">
+        {editingDebit && (
+          <>
+            <DebitForm
+              key={editingDebit.id}
+              initial={editingDebit}
+              submitLabel="Enregistrer"
+              pending={updateDebit.isPending || deleteDebit.isPending}
+              onSubmit={(v) => updateDebit.mutate({ ...v, id: editingDebit.id })}
+              onDelete={() => deleteDebit.mutate(editingDebit.id)}
+            />
+            <button
+              className="btn-ghost mt-2 w-full"
+              onClick={() => updateDebit.mutate({ id: editingDebit.id, active: !editingDebit.active })}
+            >
+              {editingDebit.active ? "Mettre en pause (ne plus l'ajouter chaque mois)" : "Réactiver"}
+            </button>
+          </>
+        )}
+      </Sheet>
+      <Sheet open={sheet === "import"} onClose={close} title="Importer depuis Google Keep">
+        <KeepImport accountId={id} onDone={done} />
+      </Sheet>
+    </div>
+  );
+}
+
+function KeepImport({ accountId, onDone }: { accountId: string; onDone: () => void }) {
+  const [text, setText] = useState("");
+  const parsed = parseKeepNote(text);
+  const run = useMutation({
+    mutationFn: () => api(`/accounts/${accountId}/import-keep`, { method: "POST", json: { text } }),
+    onSuccess: onDone,
+  });
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink-muted">
+        Copie le contenu de ta note (une ligne par dépense, ex. <code>15 - Orange - 29€</code>). Les lignes avec un jour
+        deviennent des prélèvements mensuels, les lignes en <code>xx</code> des dépenses ponctuelles de ce mois. Les cases
+        déjà cochées sont reprises.
+      </p>
+      <textarea
+        className="field h-48 font-mono text-sm"
+        placeholder={"05 - Loyer - 850€\n15 - Orange - 29€\nxx - Amazon Kdo - 100€"}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {text.trim() && (
+        <div className="rounded-2xl bg-white p-3 text-sm">
+          <div className="font-medium">
+            {parsed.lines.length} ligne{parsed.lines.length > 1 ? "s" : ""} reconnue{parsed.lines.length > 1 ? "s" : ""}
+            {parsed.lines.length > 0 && (
+              <> · {formatCents(parsed.lines.reduce((s, l) => s + l.amountCents, 0))}</>
+            )}
+          </div>
+          {parsed.rejected.length > 0 && (
+            <div className="mt-1 text-danger">
+              Ignorées : {parsed.rejected.slice(0, 3).join(" · ")}
+              {parsed.rejected.length > 3 && "…"}
+            </div>
+          )}
+        </div>
+      )}
+      <button className="btn-primary w-full" disabled={parsed.lines.length === 0 || run.isPending} onClick={() => run.mutate()}>
+        Importer
+      </button>
+    </div>
+  );
+}

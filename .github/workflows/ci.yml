@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nolio
+          POSTGRES_PASSWORD: nolio
+          POSTGRES_DB: nolio
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://nolio:nolio@localhost:5432/nolio
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Tests
+        run: bun run test
+      - name: Migrations apply on a fresh Postgres
+        run: bun run db:migrate
+      - name: Migrations are up to date with the schema
+        run: |
+          bunx drizzle-kit generate --name ci-check
+          if [ -n "$(git status --porcelain drizzle)" ]; then
+            echo "::error::Le schéma a changé sans migration. Lance 'bun run db:generate' et commit le dossier drizzle/."
+            git status --porcelain drizzle
+            exit 1
+          fi
+      - name: Build
+        run: bun run build
