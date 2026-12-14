@@ -4,6 +4,7 @@ PWA perso pour suivre son budget et son patrimoine, pensée pour tourner **gratu
 
 - **Le mois** : la liste des prélèvements de chaque compte (`15 - Orange - 29€`), à cocher quand ils passent. Les prélèvements récurrents sont recréés automatiquement chaque mois, les dépenses ponctuelles ne concernent que le mois en cours. Import direct d'une note Google Keep par copier-coller.
 - **Le patrimoine** : tous les comptes (courant, livrets, PEA, assurance vie, prêts, immobilier…) agrégés, avec la répartition et la courbe d'évolution du patrimoine net. Saisie manuelle des soldes pour l'instant (le modèle prévoit `external_provider` / `external_id` pour brancher un agrégateur plus tard).
+- **PEA et comptes-titres** : les lignes (ticker/ISIN, quantité, prix de revient, date d'achat) sont valorisées au cours de bourse ; la valeur des lignes plus les liquidités devient le solde du compte dans le patrimoine. Cours manuel possible pour un titre non coté.
 - Connexion Google, données cloisonnées par utilisateur.
 
 ## Stack
@@ -16,11 +17,12 @@ PWA perso pour suivre son budget et son patrimoine, pensée pour tourner **gratu
 | Icônes perso | **Cloudflare R2** (bucket `nolio-icons`, images 128 px de quelques Ko) | Free : 10 Go stockés, 1M écritures et 10M lectures/mois, sortie gratuite |
 | ORM | Drizzle (`drizzle/` = migrations SQL) | – |
 | Auth | Google OAuth (code + PKCE) maison, sessions en base, cookie HttpOnly | – |
+| Cours de bourse | Endpoints publics de **Yahoo Finance** (`chart` et `search`, sans clé), réponses gardées 10 min dans le **Cache API** du Worker, cours stocké en base sur chaque ligne ; **Cron Trigger** en semaine à 17 h UTC pour valoriser après la clôture d'Euronext | Gratuit (non officiel : en cas de panne, le dernier cours connu reste et la ligne peut passer en cours manuel). Free Workers : 5 Cron Triggers |
 | Outils | Bun (install, scripts), Vitest, GitHub Actions | – |
 
 **Icônes** : les prélèvements n'affichent que l'icône de leur catégorie. Les banques françaises sont reconnues dans le nom de l'établissement (`shared/brands.ts`) et affichés en pastille à leur couleur, avec le pictogramme [Simple Icons](https://simpleicons.org) (CC0) quand il existe, sinon leurs initiales : aucun logo officiel n'est copié dans le repo. L'utilisateur peut aussi envoyer sa propre image pour un établissement (recadrée en 128 px côté navigateur, PNG/JPEG/WebP uniquement, stockée dans R2).
 
-Les montants sont stockés en **centimes** (entiers). Les prêts sont saisis en capital restant dû (positif) et comptent en négatif dans le patrimoine.
+Les montants sont stockés en **centimes** (entiers), les cours et quantités des lignes en **millionièmes** (entiers). Les prêts sont saisis en capital restant dû (positif) et comptent en négatif dans le patrimoine.
 
 ## Développement local
 

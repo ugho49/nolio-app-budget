@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import type { Portfolio } from "../../shared/portfolio";
 import type { Account, Institution, LoanTerms, MonthEntry, MonthView, NetWorthView, RecurringDebit, User } from "../../shared/types";
 
 export const qk = {
@@ -11,6 +12,7 @@ export const qk = {
   upcoming: (accountId: string) => ["upcoming", accountId] as const,
   networth: ["networth"] as const,
   loan: (accountId: string) => ["loan", accountId] as const,
+  portfolio: (accountId: string) => ["portfolio", accountId] as const,
 };
 
 export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => api<User>("/me"), retry: false });
@@ -30,6 +32,10 @@ export const useUpcoming = (accountId: string) =>
 export const useLoan = (accountId: string, enabled: boolean) =>
   useQuery({ queryKey: qk.loan(accountId), queryFn: () => api<LoanTerms | null>(`/accounts/${accountId}/loan`), enabled });
 
+/** Lignes d'un PEA / compte-titres, valorisées au dernier cours. */
+export const usePortfolio = (accountId: string, enabled: boolean) =>
+  useQuery({ queryKey: qk.portfolio(accountId), queryFn: () => api<Portfolio>(`/accounts/${accountId}/portfolio`), enabled });
+
 /** Invalide tout ce qui dépend des comptes / prélèvements après une écriture. */
 export function useInvalidateAll() {
   const qc = useQueryClient();
@@ -42,6 +48,7 @@ export function useInvalidateAll() {
       qc.invalidateQueries({ queryKey: ["upcoming"] }),
       qc.invalidateQueries({ queryKey: qk.networth }),
       qc.invalidateQueries({ queryKey: ["loan"] }),
+      qc.invalidateQueries({ queryKey: ["portfolio"] }),
     ]);
 }
 

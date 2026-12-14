@@ -2,13 +2,32 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
 import { currentMonth } from "../../shared/month";
-import { toAccount, toEntry, toLoanTerms, toRecurring } from "../repositories";
+import { toAccount, toEntry, toLoanTerms, toPosition, toRecurring } from "../repositories";
 import { createAccount, updateAccount } from "../services/accounts.service";
 import { importKeepNote } from "../services/keep-import.service";
 import { refreshLoanBalances, saveLoanTerms } from "../services/loans.service";
+import {
+  addPosition,
+  deletePosition,
+  getPortfolio,
+  refreshPortfolioBalances,
+  refreshQuotes,
+  savePortfolioSettings,
+  updatePosition,
+} from "../services/portfolio.service";
+import { yahooQuotes } from "../quotes";
 import { createRecurring, deleteRecurring, updateRecurring } from "../services/recurring.service";
 import { parseBody, todayIn } from "../util";
-import { accountInput, accountOrder, accountPatch, loanInput, recurringInput, recurringPatch } from "./validation";
+import {
+  accountInput,
+  accountOrder,
+  accountPatch,
+  loanInput,
+  portfolioSettingsInput,
+  positionInput,
+  recurringInput,
+  recurringPatch,
+} from "./validation";
 
 const notFound = { error: "not_found" } as const;
 
@@ -16,6 +35,7 @@ export const accountRoutes = new Hono<AppEnv>()
   .get("/", async (c) => {
     const tz = c.var.user.timeZone;
     await refreshLoanBalances(c.var.repos, currentMonth(tz), todayIn(tz));
+    await refreshPortfolioBalances(c.var.repos, todayIn(tz));
     return c.json((await c.var.repos.accounts.listActive()).map(toAccount));
   })
   .post("/", async (c) => {
@@ -52,6 +72,24 @@ export const accountRoutes = new Hono<AppEnv>()
     const deleted = await c.var.repos.loans.delete(c.req.param("id"));
     return deleted ? c.json({ ok: true }) : c.json(notFound, 404);
   })
+  /** Portefeuille (PEA, compte-titres) avec des cours de moins de 15 min ; ?refresh=1 force la mise à jour. */
+  .get("/:id/portfolio", async (c) => {
+    const today = todayIn(c.var.user.timeZone);
+    const force = c.req.query("refresh") === "1";
+    await refreshQuotes(c.var.repos, yahooQuotes, today, force ? { maxAgeMs: 60_000 } : {});
+    const portfolio = await getPortfolio(c.var.repos, c.req.param("id"));
+    return portfolio ? c.json(portfolio) : c.json(notFound, 404);
+  })
+  .put("/:id/portfolio", async (c) => {
+    const input = await parseBody(c, portfolioSettingsInput);
+    const saved = await savePortfolioSettings(c.var.repos, c.req.param("id"), input, todayIn(c.var.user.timeZone));
+    return saved ? c.json({ ok: true }) : c.json(notFound, 404);
+  })
+  .post("/:id/positions", async (c) => {
+    const input = await parseBody(c, positionInput);
+    const row = await addPosition(c.var.repos, yahooQuotes, c.req.param("id"), input, todayIn(c.var.user.timeZone));
+    return row ? c.json(toPosition(row), 201) : c.json(notFound, 404);
+  })
   .delete("/:id", async (c) => {
     const archived = await c.var.repos.accounts.archive(c.req.param("id"));
     return archived ? c.json({ ok: true }) : c.json(notFound, 404);
@@ -83,5 +121,16 @@ export const recurringRoutes = new Hono<AppEnv>()
   })
   .delete("/:id", async (c) => {
     const deleted = await deleteRecurring(c.var.repos, c.req.param("id"), c.var.user.timeZone);
+    return deleted ? c.json({ ok: true }) : c.json(notFound, 404);
+  });
+
+export const positionRoutes = new Hono<AppEnv>()
+  .put("/:id", async (c) => {
+    const input = await parseBody(c, positionInput);
+    const row = await updatePosition(c.var.repos, yahooQuotes, c.req.param("id"), input, todayIn(c.var.user.timeZone));
+    return row ? c.json(toPosition(row)) : c.json(notFound, 404);
+  })
+  .delete("/:id", async (c) => {
+    const deleted = await deletePosition(c.var.repos, c.req.param("id"), todayIn(c.var.user.timeZone));
     return deleted ? c.json({ ok: true }) : c.json(notFound, 404);
   });

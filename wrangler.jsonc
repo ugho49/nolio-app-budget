@@ -5,6 +5,9 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Valorisation des PEA / comptes-titres après la clôture d'Euronext (17h30 Paris), du lundi au vendredi.
+  // 17h UTC = 18h l'hiver, 19h l'été. Le plan gratuit autorise 5 Cron Triggers par compte.
+  "triggers": { "crons": ["0 17 * * 1-5"] },
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]

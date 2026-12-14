@@ -5,6 +5,8 @@ import { institutionsRepository } from "./institutions.repository";
 import { loansRepository } from "./loans.repository";
 import { monthEntriesRepository } from "./month-entries.repository";
 import { recurringDebitsRepository } from "./recurring-debits.repository";
+import { portfoliosRepository } from "./portfolios.repository";
+import { positionsRepository } from "./positions.repository";
 
 export { usersRepository, type GoogleProfile } from "./users.repository";
 export { sessionsRepository } from "./sessions.repository";
@@ -13,6 +15,8 @@ export { toInstitution } from "./institutions.repository";
 export { toRecurring } from "./recurring-debits.repository";
 export { toEntry } from "./month-entries.repository";
 export { toLoanTerms } from "./loans.repository";
+export { toPortfolioSettings } from "./portfolios.repository";
+export { toPosition } from "./positions.repository";
 
 /**
  * Accès aux données d'un utilisateur : chaque repository est construit avec son userId
@@ -26,6 +30,8 @@ export function createRepositories(db: Db, userId: string) {
     entries: monthEntriesRepository(db, userId),
     icons: iconsRepository(db, userId),
     loans: loansRepository(db, userId),
+    portfolios: portfoliosRepository(db, userId),
+    positions: positionsRepository(db, userId),
   };
 }
 

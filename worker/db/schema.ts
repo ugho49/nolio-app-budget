@@ -137,6 +137,56 @@ export const loans = pgTable("loans", {
   createdAt: createdAt(),
 });
 
+/** Réglages d'un portefeuille (PEA, compte-titres) : liquidités et versements. */
+export const portfolios = pgTable("portfolios", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  cashCents: cents("cash_cents").notNull().default(0),
+  /** Total des versements ; null = non renseigné. */
+  contributionsCents: cents("contributions_cents"),
+  createdAt: createdAt(),
+});
+
+/** Ligne d'un portefeuille. Quantités et cours en millionièmes (entiers) : 687,58 € → 687580000. */
+const micros = (name: string) => bigint(name, { mode: "number" });
+
+export const positions = pgTable(
+  "positions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    isin: text("isin"),
+    /** Ticker Yahoo Finance (CW8.PA…) ; null = cours saisi à la main. */
+    symbol: text("symbol"),
+    quantityMicros: micros("quantity_micros").notNull(),
+    /** Prix de revient unitaire, frais inclus. */
+    unitCostMicros: micros("unit_cost_micros").notNull(),
+    acquiredOn: date("acquired_on", { mode: "string" }),
+    /** auto | manual */
+    priceSource: text("price_source").notNull().default("auto"),
+    priceMicros: micros("price_micros"),
+    previousCloseMicros: micros("previous_close_micros"),
+    /** Heure du cours (celle de la place de cotation pour un cours automatique). */
+    priceAt: timestamp("price_at", { withTimezone: true }),
+    /** Dernière interrogation de la source de cours, pour ne la rappeler qu'une fois le cache expiré. */
+    priceCheckedAt: timestamp("price_checked_at", { withTimezone: true }),
+    /** Devise de cotation d'origine (le cours stocké est toujours converti en euros). */
+    currency: text("currency").notNull().default("EUR"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("positions_account_idx").on(t.accountId), index("positions_user_symbol_idx").on(t.userId, t.symbol)],
+);
+
 /** Modèle de prélèvement récurrent ("15 - Orange - 29€"), tous les intervalMonths mois à partir de startMonth. */
 export const recurringDebits = pgTable(
   "recurring_debits",

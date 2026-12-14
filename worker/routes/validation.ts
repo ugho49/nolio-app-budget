@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ACCOUNT_KINDS } from "../../shared/accounts";
 import { CATEGORIES } from "../../shared/categories";
 import { INTERVALS, MONTH_RE } from "../../shared/month";
+import { isValidIsin } from "../../shared/portfolio";
 
 export const monthKey = z.string().regex(MONTH_RE);
 
@@ -78,3 +79,39 @@ export const loanInput = z.object({
   startMonth: monthKey,
   insuranceCents: z.number().int().min(0).default(0),
 });
+
+/** Liquidités et versements d'un PEA / compte-titres. */
+export const portfolioSettingsInput = z.object({
+  cashCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
+  contributionsCents: z.number().int().min(0).max(100_000_000_00).nullable(),
+});
+
+const MAX_MICROS = 10_000_000_000 * 1_000_000;
+
+/** Une ligne de portefeuille : un cours automatique demande un symbole, un cours manuel un prix. */
+export const positionInput = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    isin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .transform((v) => v || null)
+      .nullable()
+      .refine((v) => v === null || isValidIsin(v), "ISIN invalide"),
+    symbol: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .max(24)
+      .regex(/^[A-Z0-9.\-=^]*$/)
+      .transform((v) => v || null)
+      .nullable(),
+    quantityMicros: z.number().int().positive().max(MAX_MICROS),
+    unitCostMicros: z.number().int().min(0).max(MAX_MICROS),
+    acquiredOn: z.iso.date().nullable(),
+    priceSource: z.enum(["auto", "manual"]),
+    priceMicros: z.number().int().min(0).max(MAX_MICROS).nullable(),
+  })
+  .refine((v) => v.priceSource === "manual" || v.symbol !== null, { message: "symbol required", path: ["symbol"] })
+  .refine((v) => v.priceSource === "auto" || v.priceMicros !== null, { message: "price required", path: ["priceMicros"] });

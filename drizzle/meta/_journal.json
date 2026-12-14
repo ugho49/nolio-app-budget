@@ -71,6 +71,13 @@
       "when": 1797265557631,
       "tag": "0009_prets",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797266109021,
+      "tag": "0010_portefeuilles",
+      "breakpoints": true
     }
   ]
 }
