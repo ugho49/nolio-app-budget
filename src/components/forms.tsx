@@ -652,6 +652,7 @@ export function LoanForm({
   const insuranceCents = insurance.trim() ? parseAmountToCents(insurance) : 0;
   const startMonth = `${startYear}-${String(startMonthNum).padStart(2, "0")}`;
   const parsedSteps = steps.map((s) => ({ months: Number(s.months) || 0, paymentCents: parseAmountToCents(s.payment) }));
+  const stepsTotal = parsedSteps.reduce((n, p) => n + p.months, 0);
   const errors = {
     principal: principalCents !== null && principalCents > 0 ? null : "Indique le capital emprunté",
     rate: rateMilli !== null && rateMilli <= 30_000 ? null : "Taux invalide (ex. 3,45)",
@@ -659,8 +660,8 @@ export function LoanForm({
     insurance: insuranceCents !== null && insuranceCents >= 0 ? null : "Montant invalide (ex. 25,50)",
     steps: parsedSteps.some((s) => s.months < 1 || s.paymentCents === null || s.paymentCents <= 0)
       ? "Indique la durée et la mensualité de chaque palier"
-      : durationMonths >= 1 && parsedSteps.reduce((n, p) => n + p.months, 0) >= durationMonths
-        ? "Les paliers dépassent la durée du prêt : ne saisis pas le dernier, il est calculé"
+      : durationMonths >= 1 && stepsTotal > durationMonths
+        ? `Les paliers durent ${stepsTotal} mois, plus que la durée du prêt (${durationMonths} mois)`
         : null,
   };
   const valid = Object.values(errors).every((e) => !e);
@@ -861,7 +862,8 @@ export function LoanForm({
             })}
             <p className="text-xs text-ink-muted">
               Mensualités hors assurance (capital + intérêts) : un simple changement d'assurance n'est pas un nouveau
-              palier. Après le dernier palier, Nolio calcule la mensualité qui solde le prêt à la date prévue.
+              palier. Tu peux omettre le dernier palier : Nolio calcule alors la mensualité qui solde le prêt à la date
+              prévue. La dernière échéance est ajustée de quelques centimes, comme sur le tableau de la banque.
             </p>
           </div>
         )}
