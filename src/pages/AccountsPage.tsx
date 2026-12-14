@@ -4,10 +4,10 @@ import { useMutation } from "@tanstack/react-query";
 import { CalendarCheck, ChevronRight, Pencil, Plus } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import { useAccounts, useInvalidateAll } from "../lib/queries";
-import { ACCOUNT_KIND_LABELS, signedBalance, type AccountKind } from "../../shared/accounts";
+import { ACCOUNT_KIND_LABELS, balanceKnown, signedBalance, type AccountKind } from "../../shared/accounts";
 import type { Account } from "../../shared/types";
 import { Columns } from "../components/Columns";
-import { Money } from "../components/Money";
+import { AccountBalance, Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
 import { AccountForm, InstitutionForm, type AccountFormValue, type InstitutionFormValue } from "../components/forms";
 import { EmptyState } from "../components/Mascot";
@@ -122,7 +122,8 @@ function InstitutionCard({
   onEdit: () => void;
 }) {
   const { institution, institutionIconId } = accounts[0];
-  const total = accounts.reduce((s, a) => s + signedBalance(a.kind as AccountKind, a.balanceCents), 0);
+  const known = accounts.filter(balanceKnown);
+  const total = known.reduce((s, a) => s + signedBalance(a.kind as AccountKind, a.balanceCents), 0);
 
   return (
     <section className="card overflow-hidden">
@@ -131,7 +132,8 @@ function InstitutionCard({
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{institution}</h2>
           <div className="text-xs text-ink-muted">
-            {accounts.length} compte{accounts.length > 1 ? "s" : ""} · <Money cents={total} />
+            {accounts.length} compte{accounts.length > 1 ? "s" : ""} ·{" "}
+            {known.length > 0 ? <Money cents={total} /> : "solde inconnu"}
           </div>
         </div>
         <button
@@ -155,7 +157,7 @@ function InstitutionCard({
                 </span>
                 <span className="text-xs text-ink-muted">{ACCOUNT_KIND_LABELS[a.kind as AccountKind]}</span>
               </span>
-              <Money cents={signedBalance(a.kind as AccountKind, a.balanceCents)} className="font-medium" />
+              <AccountBalance account={a} className="font-medium" />
               <ChevronRight className="size-4 text-ink-muted" />
             </Link>
           </li>

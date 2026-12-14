@@ -4,10 +4,10 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useInvalidateAll, useNetWorth } from "../lib/queries";
 import { hasPortfolio } from "../../shared/portfolio";
-import { GROUP_LABELS, GROUP_ORDER, groupOf, signedBalance, type AccountKind, type AssetGroup } from "../../shared/accounts";
+import { GROUP_LABELS, GROUP_ORDER, balanceKnown, groupOf, signedBalance, type AccountKind, type AssetGroup } from "../../shared/accounts";
 import type { Account } from "../../shared/types";
 import { Columns } from "../components/Columns";
-import { Money } from "../components/Money";
+import { AccountBalance, Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
 import { BalanceForm } from "../components/forms";
 import { EmptyState } from "../components/Mascot";
@@ -60,6 +60,8 @@ export function WealthPage() {
   }
   const groupTotal = (g: AssetGroup) =>
     (groups.get(g) ?? []).reduce((s, a) => s + signedBalance(a.kind as AccountKind, a.balanceCents), 0);
+  // Comptes dont le solde n'a jamais été saisi : ils comptent pour 0 dans les totaux, on le dit.
+  const unknown = data.accounts.filter((a) => !balanceKnown(a));
   const assetGroups = GROUP_ORDER.filter((g) => g !== "debts" && groupTotal(g) > 0);
   const prev = data.history.length >= 2 ? data.history[data.history.length - 2].totalCents : null;
   const delta = prev !== null ? data.totalCents - prev : null;
@@ -70,6 +72,11 @@ export function WealthPage() {
         <section className="card p-5">
           <div className="text-sm text-ink-muted">Patrimoine net</div>
           <Money cents={data.totalCents} round className="block text-4xl font-semibold tracking-tight" />
+          {unknown.length > 0 && (
+            <div className="mt-1 text-xs text-ink-muted">
+              hors {unknown.length === 1 ? `${unknown[0].name} (solde inconnu)` : `${unknown.length} comptes au solde inconnu`}
+            </div>
+          )}
           {delta !== null && delta !== 0 && (
             <div className={`mt-1 text-sm font-medium ${delta > 0 ? "text-forest" : "text-danger"}`}>
               {delta > 0 ? "+" : ""}
@@ -141,7 +148,7 @@ export function WealthPage() {
                           ` · màj ${new Date(a.balanceUpdatedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`}
                       </span>
                     </span>
-                    <Money cents={signedBalance(a.kind as AccountKind, a.balanceCents)} className="font-medium" />
+                    <AccountBalance account={a} className="font-medium" />
                   </button>
                 </li>
               ))}
