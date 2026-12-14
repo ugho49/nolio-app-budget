@@ -26,11 +26,9 @@ const debitFields = z.object({
     .optional(),
   dayOfMonth: z.number().int().min(1).max(31).nullable(),
   lastDay: z.boolean().optional(),
-  amountCents: z.number().int(),
+  /** Null : montant pas encore connu (unique) ou variable (récurrent). */
+  amountCents: z.number().int().nullable(),
   category: z.enum(CATEGORIES),
-  iconId: z.string().uuid().nullable().optional(),
-  /** false = ne pas afficher le logo deviné à partir du libellé. */
-  brandIcon: z.boolean().optional(),
 });
 
 export const accountInput = z.object({

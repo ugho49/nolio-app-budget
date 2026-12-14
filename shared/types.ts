@@ -35,11 +35,9 @@ export type RecurringDebit = {
   note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
-  amountCents: number;
+  /** Null : montant variable (péages…), renseigné chaque mois sur la ligne du mois. */
+  amountCents: number | null;
   category: Category;
-  iconId: string | null;
-  /** false = logo deviné retiré : icône de la catégorie. */
-  brandIcon: boolean;
   intervalMonths: number;
   startMonth: string;
   active: boolean;
@@ -54,10 +52,9 @@ export type MonthEntry = {
   note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
-  amountCents: number;
+  /** Null : montant pas encore connu, compté 0 dans les totaux. */
+  amountCents: number | null;
   category: Category;
-  iconId: string | null;
-  brandIcon: boolean;
   kind: "recurring" | "one_off";
   doneAt: string | null;
 };

@@ -10,8 +10,6 @@ const fields = (v: DebitFormValue) => ({
   lastDay: v.lastDay,
   amountCents: v.amountCents,
   category: v.category,
-  iconId: v.iconId ?? null,
-  brandIcon: v.brandIcon ?? true,
 });
 
 /** Crée un prélèvement récurrent (modèle) ou unique (ligne du mois choisi, ou du mois courant si date inconnue). */
@@ -41,9 +39,10 @@ export function entryToForm(e: MonthEntry): Partial<DebitFormValue> {
  * Date complète d'une ligne du mois : "prévu le lundi 21 décembre", "prévu aujourd'hui, lundi 14 décembre",
  * "le vendredi 5 décembre" une fois passée, "date inconnue" sans date.
  */
-export function scheduleText(month: string, day: number | null, done: boolean): string {
+export function scheduleText(month: string, day: number | null, done: boolean, { withYear = true } = {}): string {
   if (day === null) return "date inconnue";
-  const date = fullDateLabel(month, day);
+  // Sans l'année quand elle est déjà affichée (en-tête de la vue Mois) : la ligne tient sur petit écran.
+  const date = withYear ? fullDateLabel(month, day) : fullDateLabel(month, day, month);
   if (done) return `le ${date}`;
   if (month === currentMonth() && day === todayDay()) return `prévu aujourd'hui, ${date}`;
   return `prévu le ${date}`;

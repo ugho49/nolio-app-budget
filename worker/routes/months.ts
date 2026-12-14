@@ -4,7 +4,6 @@ import { MONTH_RE } from "../../shared/month";
 import { toAccount, toEntry } from "../repositories";
 import { loadMonth } from "../services/months.service";
 import { parseBody } from "../util";
-import { assertOwnIcon } from "./icons";
 import { entryPatch, oneOffInput } from "./validation";
 
 export const monthRoutes = new Hono<AppEnv>()
@@ -24,7 +23,6 @@ export const monthRoutes = new Hono<AppEnv>()
     const month = c.req.param("month");
     if (!MONTH_RE.test(month)) return c.json({ error: "invalid_month" }, 400);
     const input = await parseBody(c, oneOffInput);
-    await assertOwnIcon(c, input.iconId);
     const entry = await c.var.repos.entries.createOneOff({ ...input, month });
     return entry ? c.json(toEntry(entry), 201) : c.json({ error: "not_found" }, 404);
   });
@@ -32,7 +30,6 @@ export const monthRoutes = new Hono<AppEnv>()
 export const entryRoutes = new Hono<AppEnv>()
   .patch("/:id", async (c) => {
     const patch = await parseBody(c, entryPatch);
-    await assertOwnIcon(c, patch.iconId);
     const entry = await c.var.repos.entries.update(c.req.param("id"), patch);
     return entry ? c.json(toEntry(entry)) : c.json({ error: "not_found" }, 404);
   })

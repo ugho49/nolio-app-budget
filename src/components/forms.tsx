@@ -4,11 +4,11 @@ import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type Accou
 import { parseAmountToCents } from "../../shared/money";
 import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
 import type { Account } from "../../shared/types";
-import { AccountIcon, DebitIcon, IconField } from "./BrandIcon";
+import { AccountIcon, IconField } from "./BrandIcon";
 import { useInstitutions } from "../lib/queries";
 
-const centsToInput = (c: number | undefined) =>
-  c === undefined ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
+const centsToInput = (c: number | null | undefined) =>
+  c == null ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
 
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
@@ -41,12 +41,9 @@ export type DebitFormValue = {
   note?: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
-  amountCents: number;
+  /** Null : montant pas encore connu (unique seulement). */
+  amountCents: number | null;
   category: Category;
-  /** Icône envoyée par l'utilisateur (null = automatique). */
-  iconId?: string | null;
-  /** false = logo deviné retiré : icône de la catégorie. */
-  brandIcon?: boolean;
   /** Récurrent : fréquence et première échéance. */
   intervalMonths?: number;
   startMonth?: string;
@@ -57,7 +54,8 @@ export type DebitFormValue = {
 /**
  * Formulaire d'une ligne "15 - Orange - 29€".
  * - recurring : modèle récurrent (fréquence + première échéance)
- * - one_off : prélèvement unique, à date connue (mois + jour) ou inconnue
+ * - one_off : prélèvement unique ; jour vide = date inconnue
+ * Montant vide = pas encore connu (ou variable pour un récurrent), compté 0 dans les totaux.
  * - entry : une ligne récurrente d'un mois donné (jour, libellé, montant, catégorie)
  */
 export function DebitForm({
@@ -87,29 +85,27 @@ export function DebitForm({
   const [amount, setAmount] = useState(centsToInput(initial?.amountCents));
   const [category, setCategory] = useState<Category>(initial?.category ?? "autre");
   const [categoryTouched, setCategoryTouched] = useState(!!initial?.category);
-  const [iconId, setIconId] = useState<string | null>(initial?.iconId ?? null);
-  const [brandIcon, setBrandIcon] = useState(initial?.brandIcon ?? true);
   const [intervalMonths, setIntervalMonths] = useState(initial?.intervalMonths ?? 1);
   const [startMonth, setStartMonth] = useState(initial?.startMonth ?? baseMonth);
-  const [dated, setDated] = useState(initial ? initial.month != null : true);
   const [month, setMonth] = useState(initial?.month ?? baseMonth);
 
-  const showDay = mode !== "one_off" || dated;
+  const oneOff = mode === "one_off";
   const amountCents = parseAmountToCents(amount);
+  // Montant facultatif : pas encore connu (unique), ou variable d'un mois à l'autre (récurrent, ex. péages).
+  const amountUnknown = !amount.trim();
   const dayNum = day ? Number(day) : null;
   const dayInvalid = dayNum !== null && (dayNum < 1 || dayNum > 31);
-  const dayRequired = mode === "recurring" || (mode === "one_off" && dated);
+  // Un unique sans jour (ni fin de mois) est à date inconnue : pas besoin de choisir le mois.
+  const dated = !oneOff || dayNum !== null || lastDay;
   const errs = useShowErrors();
   const errors = {
-    day: !showDay
-      ? null
-      : dayInvalid
-        ? "Entre 1 et 31"
-        : dayRequired && !dayNum && !lastDay
-          ? "Indique un jour, ou coche « Dernier jour du mois »"
-          : null,
+    day: dayInvalid
+      ? "Entre 1 et 31"
+      : mode === "recurring" && !dayNum && !lastDay
+        ? "Indique un jour, ou coche « Dernier jour du mois »"
+        : null,
     label: label.trim() ? null : "Indique un libellé",
-    amount: amountError(amount, amountCents),
+    amount: amountUnknown ? null : amountError(amount, amountCents),
   };
   const dayBad = dayInvalid || (!!errors.day && errs.show("day"));
   const valid = !errors.day && !errors.label && !errors.amount;
@@ -125,81 +121,39 @@ export function DebitForm({
         const base = {
           label: label.trim(),
           note: note.trim() || null,
-          dayOfMonth: showDay && !lastDay ? dayNum : null,
-          lastDay: showDay && lastDay,
-          amountCents: amountCents!,
+          dayOfMonth: lastDay ? null : dayNum,
+          lastDay,
+          amountCents: amountUnknown ? null : amountCents,
           category,
-          iconId,
-          brandIcon,
         };
         if (mode === "recurring") onSubmit({ ...base, intervalMonths, startMonth });
         else if (mode === "one_off") onSubmit({ ...base, month: dated ? month : null });
         else onSubmit(base);
       }}
     >
-      {mode === "one_off" && (
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1" role="radiogroup" aria-label="Date du prélèvement">
-          {[
-            [true, "Date connue"],
-            [false, "Date inconnue"],
-          ].map(([v, text]) => (
-            <button
-              type="button"
-              key={String(v)}
-              role="radio"
-              aria-checked={dated === v}
-              onClick={() => setDated(v as boolean)}
-              className={`rounded-full px-3 py-2 text-sm font-medium ${dated === v ? "bg-forest text-cream" : "text-ink-muted"}`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-      )}
-      {mode === "one_off" && !dated && (
-        <p className="-mt-2 text-xs text-ink-muted">
-          Il reste dans le mois en cours, et passe au suivant tant qu'il n'est pas coché.
-        </p>
-      )}
-      {mode === "one_off" && dated && (
+      <div className="grid grid-cols-[5rem_1fr] gap-3">
         <div>
-          <label className="label" htmlFor="month">
-            Mois
+          <label className="label" htmlFor="day">
+            Jour
           </label>
-          <select id="month" className="field" value={month} onChange={(e) => setMonth(e.target.value)}>
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {monthLabel(m)}
-              </option>
-            ))}
-          </select>
+          <input
+            id="day"
+            className={`field text-center disabled:opacity-50 ${dayBad ? "border-danger" : ""}`}
+            inputMode="numeric"
+            placeholder={lastDay ? "fin" : oneOff ? "?" : "1–31"}
+            disabled={lastDay}
+            aria-invalid={dayBad}
+            aria-describedby={dayBad ? "day-error" : undefined}
+            onBlur={errs.blur("day")}
+            value={lastDay ? "" : day}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+              // Refuse ce qui ne peut pas être un jour du mois (32+, 00) au lieu de bloquer le bouton en silence.
+              if (digits.length === 2 && (Number(digits) < 1 || Number(digits) > 31)) return;
+              setDay(digits);
+            }}
+          />
         </div>
-      )}
-      <div className={showDay ? "grid grid-cols-[5rem_1fr] gap-3" : ""}>
-        {showDay && (
-          <div>
-            <label className="label" htmlFor="day">
-              Jour
-            </label>
-            <input
-              id="day"
-              className={`field text-center disabled:opacity-50 ${dayBad ? "border-danger" : ""}`}
-              inputMode="numeric"
-              placeholder={lastDay ? "fin" : "xx"}
-              disabled={lastDay}
-              aria-invalid={dayBad}
-              aria-describedby={dayBad ? "day-error" : undefined}
-              onBlur={errs.blur("day")}
-              value={lastDay ? "" : day}
-              onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-                // Refuse ce qui ne peut pas être un jour du mois (32+, 00) au lieu de bloquer le bouton en silence.
-                if (digits.length === 2 && (Number(digits) < 1 || Number(digits) > 31)) return;
-                setDay(digits);
-              }}
-            />
-          </div>
-        )}
         <div>
           <label className="label" htmlFor="label">
             Libellé
@@ -221,24 +175,41 @@ export function DebitForm({
           {errors.label && errs.show("label") && <FieldError id="label-error">{errors.label}</FieldError>}
         </div>
       </div>
-      {showDay && (
-        <div className="-mt-2 space-y-1">
-          {dayBad && <FieldError id="day-error">{errors.day}</FieldError>}
-          <label className="flex w-fit items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 accent-forest"
-              checked={lastDay}
-              onChange={(e) => {
-                setLastDay(e.target.checked);
-                if (e.target.checked) setDay("");
-              }}
-            />
-            Dernier jour du mois
+      <div className="-mt-2 space-y-1">
+        {dayBad && <FieldError id="day-error">{errors.day}</FieldError>}
+        <label className="flex w-fit items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-forest"
+            checked={lastDay}
+            onChange={(e) => {
+              setLastDay(e.target.checked);
+              if (e.target.checked) setDay("");
+            }}
+          />
+          Dernier jour du mois
+        </label>
+        {!lastDay && dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
+          <p className="text-xs text-ink-muted">Les mois plus courts, il tombera le dernier jour du mois.</p>
+        )}
+        {oneOff && !dated && (
+          <p className="text-xs text-ink-muted">
+            Jour vide : date inconnue. Il reste dans le mois en cours, et passe au suivant tant qu'il n'est pas coché.
+          </p>
+        )}
+      </div>
+      {oneOff && dated && (
+        <div>
+          <label className="label" htmlFor="month">
+            Mois
           </label>
-          {!lastDay && dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
-            <p className="text-xs text-ink-muted">Les mois plus courts, il tombera le dernier jour du mois.</p>
-          )}
+          <select id="month" className="field" value={month} onChange={(e) => setMonth(e.target.value)}>
+            {months.map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+              </option>
+            ))}
+          </select>
         </div>
       )}
       <div>
@@ -289,14 +260,14 @@ export function DebitForm({
       )}
       <div>
         <label className="label" htmlFor="amount">
-          Montant
+          Montant <span className="font-normal">(optionnel)</span>
         </label>
         <div className="relative">
           <input
             id="amount"
             className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
             inputMode="decimal"
-            placeholder="29,99"
+            placeholder={mode === "recurring" ? "Variable" : "Pas encore connu"}
             aria-invalid={!!errors.amount && errs.show("amount")}
             aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
             onBlur={errs.blur("amount")}
@@ -306,6 +277,11 @@ export function DebitForm({
           <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
         </div>
         {errors.amount && errs.show("amount") && <FieldError id="amount-error">{errors.amount}</FieldError>}
+        {mode === "recurring" && amountUnknown && (
+          <p className="mt-1.5 text-xs text-ink-muted">
+            Laisse vide si le montant change chaque mois : tu le renseigneras sur la ligne du mois quand tu le connaîtras.
+          </p>
+        )}
       </div>
       <div>
         <label className="label">Catégorie</label>
@@ -332,15 +308,6 @@ export function DebitForm({
           L'argent reste à toi : ce virement ne compte pas dans le total du mois.
         </p>
       )}
-      <IconField
-        value={iconId}
-        onChange={setIconId}
-        guessKind="any"
-        guessText={label}
-        brandIcon={brandIcon}
-        onBrandIconChange={setBrandIcon}
-        preview={(id) => <DebitIcon label={label} category={category} iconId={id} brandIcon={brandIcon} />}
-      />
       <div className="flex gap-3 pt-1">
         {onDelete && (
           <button type="button" className="btn bg-white text-danger" onClick={onDelete} disabled={pending}>

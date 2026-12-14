@@ -37,14 +37,9 @@ export async function updateRecurring(
   } else {
     const { active: _active, intervalMonths: _i, startMonth: _s, ...fields } = patch;
     await repos.entries.updatePendingOfTemplate(id, from, fields);
-    // Catégorie (virement interne…) et icône valent aussi pour les lignes déjà cochées ce mois-ci,
-    // sinon le total et l'affichage du mois en cours resteraient faux jusqu'au mois suivant.
-    const { category, iconId, brandIcon } = fields;
-    await repos.entries.restyleOfTemplate(id, from, {
-      ...(category !== undefined ? { category } : {}),
-      ...(iconId !== undefined ? { iconId } : {}),
-      ...(brandIcon !== undefined ? { brandIcon } : {}),
-    });
+    // Passer une ligne en virement interne (ou l'inverse) vaut aussi pour celles déjà cochées ce mois-ci,
+    // sinon le total du mois en cours resterait faux jusqu'au mois suivant.
+    if (fields.category !== undefined) await repos.entries.recategorizeOfTemplate(id, from, fields.category);
     if (patch.active === true) await addTemplateToOpenMonths(repos, template, timeZone);
   }
   return template;
