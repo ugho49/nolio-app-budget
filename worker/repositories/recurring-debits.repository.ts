@@ -11,8 +11,6 @@ export type NewRecurring = {
   lastDay?: boolean;
   amountCents: number;
   category: Category;
-  iconId?: string | null;
-  brandIcon?: boolean;
   intervalMonths?: number;
   startMonth: string;
   active?: boolean;
@@ -29,8 +27,6 @@ export function toRecurring(r: RecurringRow): RecurringDebit {
     lastDay: r.lastDay,
     amountCents: r.amountCents,
     category: r.category as Category,
-    iconId: r.iconId,
-    brandIcon: r.brandIcon,
     intervalMonths: r.intervalMonths,
     startMonth: r.startMonth,
     active: r.active,

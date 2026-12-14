@@ -43,6 +43,13 @@
       "when": 1797256299747,
       "tag": "0005_etablissements",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797257251205,
+      "tag": "0006_sans_logo_depenses",
+      "breakpoints": true
     }
   ]
 }

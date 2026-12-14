@@ -37,9 +37,6 @@ export type RecurringDebit = {
   lastDay: boolean;
   amountCents: number;
   category: Category;
-  iconId: string | null;
-  /** false = logo deviné retiré : icône de la catégorie. */
-  brandIcon: boolean;
   intervalMonths: number;
   startMonth: string;
   active: boolean;
@@ -56,8 +53,6 @@ export type MonthEntry = {
   lastDay: boolean;
   amountCents: number;
   category: Category;
-  iconId: string | null;
-  brandIcon: boolean;
   kind: "recurring" | "one_off";
   doneAt: string | null;
 };

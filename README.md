@@ -18,7 +18,7 @@ PWA perso pour suivre son budget et son patrimoine, pensée pour tourner **gratu
 | Auth | Google OAuth (code + PKCE) maison, sessions en base, cookie HttpOnly | – |
 | Outils | Bun (install, scripts), Vitest, GitHub Actions | – |
 
-**Icônes** : les banques françaises et marchands courants (Netflix, Orange, EDF…) sont reconnus dans le nom de l'établissement ou le libellé (`shared/brands.ts`) et affichés en pastille à leur couleur, avec le pictogramme [Simple Icons](https://simpleicons.org) (CC0) quand il existe, sinon leurs initiales : aucun logo officiel n'est copié dans le repo. L'utilisateur peut aussi envoyer sa propre image (recadrée en 128 px côté navigateur, PNG/JPEG/WebP uniquement, stockée dans R2).
+**Icônes** : les prélèvements n'affichent que l'icône de leur catégorie. Les banques françaises sont reconnues dans le nom de l'établissement (`shared/brands.ts`) et affichés en pastille à leur couleur, avec le pictogramme [Simple Icons](https://simpleicons.org) (CC0) quand il existe, sinon leurs initiales : aucun logo officiel n'est copié dans le repo. L'utilisateur peut aussi envoyer sa propre image pour un établissement (recadrée en 128 px côté navigateur, PNG/JPEG/WebP uniquement, stockée dans R2).
 
 Les montants sont stockés en **centimes** (entiers). Les prêts sont saisis en capital restant dû (positif) et comptent en négatif dans le patrimoine.
 

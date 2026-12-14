@@ -56,7 +56,7 @@ export const icons = pgTable(
   (t) => [index("icons_user_idx").on(t.userId)],
 );
 
-/** Icône perso facultative ; sans elle, l'UI devine la marque (banque, marchand) ou prend la catégorie. */
+/** Icône perso facultative d'un établissement ; sans elle, l'UI devine le logo de la banque. */
 const iconId = () => uuid("icon_id").references(() => icons.id, { onDelete: "set null" });
 
 /** Établissement (banque, courtier…) qui regroupe des comptes ; porte le nom et l'icône affichés une seule fois. */
@@ -73,9 +73,6 @@ export const institutions = pgTable(
   },
   (t) => [uniqueIndex("institutions_user_name_uq").on(t.userId, t.name)],
 );
-
-/** false = ne pas deviner de logo (marque mal reconnue) : on affiche l'icône de la catégorie. */
-const brandIcon = () => boolean("brand_icon").notNull().default(true);
 
 export const accounts = pgTable(
   "accounts",
@@ -140,8 +137,6 @@ export const recurringDebits = pgTable(
     lastDay: boolean("last_day").notNull().default(false),
     amountCents: cents("amount_cents").notNull(),
     category: text("category").notNull().default("autre"),
-    iconId: iconId(),
-    brandIcon: brandIcon(),
     /** 1 = tous les mois, 3 = tous les trimestres, 12 = tous les ans... */
     intervalMonths: smallint("interval_months").notNull().default(1),
     /** Mois de la première échéance (YYYY-MM). */
@@ -187,8 +182,6 @@ export const monthEntries = pgTable(
     lastDay: boolean("last_day").notNull().default(false),
     amountCents: cents("amount_cents").notNull(),
     category: text("category").notNull().default("autre"),
-    iconId: iconId(),
-    brandIcon: brandIcon(),
     /** recurring | one_off */
     kind: text("kind").notNull(),
     doneAt: timestamp("done_at", { withTimezone: true }),

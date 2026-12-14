@@ -111,7 +111,7 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect((await carol.accounts.listActive()).find((x) => x.id === b.id)!.position).toBe(1);
   });
 
-  it("isolates icons and copies a template's icon to its month lines", async () => {
+  it("isolates icons, copies a template's note to its month lines and resets an institution's icon", async () => {
     const icon = await alice.icons.create({ contentType: "image/webp", sizeBytes: 1234 });
     expect(alice.icons.objectKey(icon.id)).toContain(icon.id);
     expect(bob.icons.objectKey(icon.id)).not.toBe(alice.icons.objectKey(icon.id));
@@ -124,24 +124,21 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     const template = await createRecurring(
       alice,
       account.id,
-      { label: "Netflix", dayOfMonth: 3, amountCents: 1399, category: "abonnements", iconId: icon.id },
+      { label: "Netflix", dayOfMonth: 3, amountCents: 1399, category: "abonnements" },
       TZ,
     );
-    expect(template?.iconId).toBe(icon.id);
     const { entries } = await loadMonth(alice, thisMonth, TZ);
     const line = entries.find((e) => e.recurringId === template!.id);
-    expect(line?.iconId).toBe(icon.id);
     expect(line?.note).toBeNull();
     // Le détail d'un modèle suit sur ses lignes pas encore passées.
     await updateRecurring(alice, template!.id, { note: "Abonnement Premium" }, TZ);
     const updated = (await alice.entries.listForMonth(thisMonth)).find((e) => e.id === line!.id);
     expect(updated?.note).toBe("Abonnement Premium");
 
-    // Supprimer l'icône fait repasser comptes, modèles et lignes à l'icône automatique.
+    // Supprimer l'icône fait repasser l'établissement au logo deviné.
     await alice.institutions.update(account.institutionId, { iconId: icon.id });
     expect((await alice.accounts.get(account.id))?.institutionIconId).toBe(icon.id);
     expect(await alice.icons.delete(icon.id)).toBe(true);
-    expect((await alice.recurring.get(template!.id))?.iconId).toBeNull();
     expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.institutionIconId).toBeNull();
   });
 
@@ -200,14 +197,14 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     const line = entries.find((e) => e.recurringId === template!.id)!;
     await repos.entries.update(line.id, { done: true });
 
-    await updateRecurring(repos, template!.id, { category: "virement", brandIcon: false }, TZ);
+    await updateRecurring(repos, template!.id, { category: "virement" }, TZ);
     const after = (await repos.entries.listForMonth(thisMonth)).find((e) => e.id === line.id)!;
-    expect(after).toMatchObject({ category: "virement", brandIcon: false, amountCents: 90000 });
+    expect(after).toMatchObject({ category: "virement", amountCents: 90000 });
     expect(after.doneAt).not.toBeNull();
 
-    // Les mois suivants héritent du choix « pas de logo ».
+    // Les mois suivants héritent de la nouvelle catégorie.
     const next = (await loadMonth(repos, shiftMonth(thisMonth, 1), TZ)).entries.filter((e) => e.recurringId === template!.id);
-    expect(next.map((e) => e.brandIcon)).toEqual([false]);
+    expect(next.map((e) => e.category)).toEqual(["virement"]);
   });
 
   it("shares an institution between accounts, case-insensitively, and moves an account to another one", async () => {

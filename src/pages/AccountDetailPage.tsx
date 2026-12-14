@@ -10,7 +10,8 @@ import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
 import { currentMonth, effectiveDay, INTERVAL_LABELS, monthShortLabel, nextOccurrence } from "../../shared/month";
 import type { MonthEntry, RecurringDebit } from "../../shared/types";
-import { AccountIcon, DebitIcon } from "../components/BrandIcon";
+import { AccountIcon } from "../components/BrandIcon";
+import { CategoryIcon } from "../components/CategoryIcon";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
 import { AccountForm, BalanceForm, DebitForm, type AccountFormValue, type DebitFormValue } from "../components/forms";
@@ -156,9 +157,9 @@ export function AccountDetailPage() {
                       <span className="w-7 text-center text-sm font-semibold text-ink-muted tabular">
                         {d.lastDay ? "fin" : (d.dayOfMonth ?? "–")}
                       </span>
-                      <DebitIcon label={d.label} category={d.category} iconId={d.iconId} brandIcon={d.brandIcon} />
+                      <CategoryIcon category={d.category} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{d.label}</span>
+                        <span className="line-clamp-2 font-medium break-words">{d.label}</span>
                         {d.note && <span className="block truncate text-sm text-ink-muted">{d.note}</span>}
                         {(d.intervalMonths > 1 || d.startMonth > thisMonth) && (
                           <span className="block truncate text-xs text-ink-muted">
@@ -209,9 +210,9 @@ export function AccountDetailPage() {
                   return (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
                       <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingEntry(e)}>
-                        <DebitIcon label={e.label} category={e.category} iconId={e.iconId} brandIcon={e.brandIcon} />
+                        <CategoryIcon category={e.category} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{e.label}</span>
+                          <span className="line-clamp-2 font-medium break-words">{e.label}</span>
                           {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
                           <span className="text-xs text-ink-muted">
                             {dated ? scheduleText(e.month, effectiveDay(e, e.month), false) : "date inconnue"}

@@ -8,7 +8,8 @@ import { useInvalidateAll, useMonth, useToggleEntry } from "../lib/queries";
 import { isTransfer } from "../../shared/categories";
 import { currentMonth, effectiveDay, monthLabel, shiftMonth, todayDay } from "../../shared/month";
 import type { MonthEntry, MonthView } from "../../shared/types";
-import { AccountIcon, DebitIcon } from "../components/BrandIcon";
+import { AccountIcon } from "../components/BrandIcon";
+import { CategoryIcon } from "../components/CategoryIcon";
 import { Columns } from "../components/Columns";
 import { Money } from "../components/Money";
 import { Ring } from "../components/Ring";
@@ -253,29 +254,25 @@ function AccountBlock({
 
   return (
     <section className="card overflow-hidden">
-      <div className="flex items-end justify-between gap-3 px-5 pt-4 pb-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <AccountIcon institution={account.institution} kind={account.kind} iconId={account.institutionIconId} />
-          <div className="min-w-0">
-            <div className="truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
-            <h3 className="truncate font-semibold">{account.name}</h3>
-          </div>
-        </div>
-        <div className="flex items-end gap-2">
-          <div className="text-right text-sm">
-            <div className="text-ink-muted">
+      <div className="flex items-center gap-3 px-5 pt-4 pb-3">
+        <AccountIcon institution={account.institution} kind={account.kind} iconId={account.institutionIconId} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
+          <h3 className="truncate font-semibold">{account.name}</h3>
+          <div className="flex flex-wrap gap-x-3 text-xs text-ink-muted">
+            <span>
               reste <Money cents={remaining} className="font-semibold text-ink" />
-            </div>
+            </span>
             {account.balanceUpdatedAt && (
-              <div className="text-xs text-ink-muted">
+              <span>
                 fin de mois ≈ <Money cents={account.balanceCents - remaining} />
-              </div>
+              </span>
             )}
           </div>
-          <button className="btn-soft size-9 shrink-0 rounded-full p-0" onClick={onAdd} aria-label={`Ajouter un prélèvement sur ${account.name}`}>
-            <Plus className="size-5" />
-          </button>
         </div>
+        <button className="btn-soft size-9 shrink-0 rounded-full p-0" onClick={onAdd} aria-label={`Ajouter un prélèvement sur ${account.name}`}>
+          <Plus className="size-5" />
+        </button>
       </div>
       {account.entries.length === 0 ? (
         <p className="px-5 pb-5 text-sm text-ink-muted">
@@ -299,12 +296,12 @@ function AccountBlock({
                   {isDone && <Check className="size-4" strokeWidth={3} />}
                 </button>
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onEdit(e)}>
-                  <DebitIcon label={e.label} category={e.category} iconId={e.iconId} brandIcon={e.brandIcon} className={isDone ? "opacity-50" : ""} />
+                  <CategoryIcon category={e.category} className={isDone ? "opacity-50" : ""} />
                   <span className={`min-w-0 flex-1 ${isDone ? "text-ink-muted line-through decoration-ink/30" : ""}`}>
-                    <span className="block truncate font-medium">{e.label}</span>
+                    <span className="line-clamp-2 font-medium break-words">{e.label}</span>
                     {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                      <span className="whitespace-nowrap">{scheduleText(month, day, isDone)}</span>
+                      <span>{scheduleText(month, day, isDone, { withYear: false })}</span>
                       {e.kind === "one_off" && <span className="rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
                       {isTransfer(e.category) && (
                         <span className="rounded-full bg-mint-50 px-2 py-0.5 text-forest">virement interne</span>
