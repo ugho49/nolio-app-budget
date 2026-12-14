@@ -21,6 +21,8 @@ export type RecurringDebit = {
   id: string;
   accountId: string;
   label: string;
+  /** Petite ligne de détail facultative. */
+  note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
   amountCents: number;
@@ -37,6 +39,7 @@ export type MonthEntry = {
   month: string;
   recurringId: string | null;
   label: string;
+  note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
   amountCents: number;

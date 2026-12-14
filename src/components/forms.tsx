@@ -36,6 +36,8 @@ const amountError = (raw: string, cents: number | null) =>
 
 export type DebitFormValue = {
   label: string;
+  /** Petite ligne de détail facultative. */
+  note?: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
   amountCents: number;
@@ -76,6 +78,7 @@ export function DebitForm({
   const thisMonth = currentMonth();
   const baseMonth = defaultMonth && defaultMonth > thisMonth ? defaultMonth : thisMonth;
   const [label, setLabel] = useState(initial?.label ?? "");
+  const [note, setNote] = useState(initial?.note ?? "");
   const [day, setDay] = useState(initial?.dayOfMonth ? String(initial.dayOfMonth) : "");
   const [lastDay, setLastDay] = useState(initial?.lastDay ?? false);
   const [amount, setAmount] = useState(centsToInput(initial?.amountCents));
@@ -117,6 +120,7 @@ export function DebitForm({
         if (!valid) return errs.submitAttempt();
         const base = {
           label: label.trim(),
+          note: note.trim() || null,
           dayOfMonth: showDay && !lastDay ? dayNum : null,
           lastDay: showDay && lastDay,
           amountCents: amountCents!,
@@ -232,6 +236,19 @@ export function DebitForm({
           )}
         </div>
       )}
+      <div>
+        <label className="label" htmlFor="note">
+          Détail <span className="font-normal">(optionnel)</span>
+        </label>
+        <input
+          id="note"
+          className="field"
+          maxLength={140}
+          placeholder="Fibre + mobile, échéance 3/10, réf. contrat…"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
       {mode === "recurring" && (
         <div className="grid grid-cols-2 gap-3">
           <div>

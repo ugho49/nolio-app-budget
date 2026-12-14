@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseAmountToCents, formatCents } from "../shared/money";
 import { parseKeepNote } from "../shared/keep-import";
-import { currentMonth, daysInMonth, effectiveDay, monthsBetween, nextOccurrence, occursIn, shiftMonth } from "../shared/month";
+import { currentMonth, daysInMonth, effectiveDay, fullDateLabel, monthsBetween, nextOccurrence, occursIn, shiftMonth } from "../shared/month";
 import { guessCategory } from "../shared/categories";
 import { netWorthHistory } from "../shared/networth";
 
@@ -123,4 +123,9 @@ describe("recurrence", () => {
     expect(effectiveDay({ dayOfMonth: 15, lastDay: false }, "2027-02")).toBe(15);
     expect(effectiveDay({ dayOfMonth: null, lastDay: false }, "2027-02")).toBeNull();
   });
+});
+
+describe("full date label", () => {
+  it("names the weekday and month", () => expect(fullDateLabel("2026-12", 21, "2026-12")).toBe("lundi 21 décembre"));
+  it("adds the year when it differs", () => expect(fullDateLabel("2027-01", 4, "2026-12")).toBe("lundi 4 janvier 2027"));
 });

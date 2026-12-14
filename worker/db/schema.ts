@@ -114,6 +114,8 @@ export const recurringDebits = pgTable(
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
+    /** Petite ligne de détail facultative, affichée sous le libellé. */
+    note: text("note"),
     dayOfMonth: smallint("day_of_month"),
     /** Tombe le dernier jour du mois, quel qu'il soit (dayOfMonth est alors null). */
     lastDay: boolean("last_day").notNull().default(false),
@@ -159,6 +161,8 @@ export const monthEntries = pgTable(
     month: text("month").notNull(),
     recurringId: uuid("recurring_id").references(() => recurringDebits.id, { onDelete: "set null" }),
     label: text("label").notNull(),
+    /** Petite ligne de détail facultative, affichée sous le libellé. */
+    note: text("note"),
     dayOfMonth: smallint("day_of_month"),
     lastDay: boolean("last_day").notNull().default(false),
     amountCents: cents("amount_cents").notNull(),

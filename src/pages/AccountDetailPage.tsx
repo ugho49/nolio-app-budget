@@ -3,12 +3,12 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronLeft, ClipboardPaste, Pencil, Plus } from "lucide-react";
 import { api } from "../lib/api";
-import { createDebit, dayText, entryToForm, updateEntry } from "../lib/debits";
+import { createDebit, entryToForm, scheduleText, updateEntry } from "../lib/debits";
 import { useAccounts, useInvalidateAll, useRecurring, useUpcoming } from "../lib/queries";
 import { ACCOUNT_KIND_LABELS, type AccountKind } from "../../shared/accounts";
 import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
-import { currentMonth, effectiveDay, INTERVAL_LABELS, monthLabel, monthShortLabel, nextOccurrence } from "../../shared/month";
+import { currentMonth, effectiveDay, INTERVAL_LABELS, monthShortLabel, nextOccurrence } from "../../shared/month";
 import type { MonthEntry, RecurringDebit } from "../../shared/types";
 import { AccountIcon, DebitIcon } from "../components/BrandIcon";
 import { Money } from "../components/Money";
@@ -158,6 +158,7 @@ export function AccountDetailPage() {
                     <DebitIcon label={d.label} category={d.category} iconId={d.iconId} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{d.label}</span>
+                      {d.note && <span className="block truncate text-sm text-ink-muted">{d.note}</span>}
                       {(d.intervalMonths > 1 || d.startMonth > thisMonth) && (
                         <span className="block truncate text-xs text-ink-muted">
                           {[
@@ -210,8 +211,9 @@ export function AccountDetailPage() {
                       <DebitIcon label={e.label} category={e.category} iconId={e.iconId} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{e.label}</span>
+                        {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
                         <span className="text-xs text-ink-muted">
-                          {dated ? `${monthLabel(e.month).toLowerCase()} · ${dayText(e, effectiveDay(e, e.month))}` : "date inconnue"}
+                          {dated ? scheduleText(e.month, effectiveDay(e, e.month), false) : "date inconnue"}
                         </span>
                       </span>
                       <Money cents={e.amountCents} className="font-semibold" />

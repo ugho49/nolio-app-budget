@@ -16,6 +16,14 @@ const lastDayRule: [
 
 const debitFields = z.object({
   label: z.string().trim().min(1).max(120),
+  /** Chaîne vide = pas de détail. */
+  note: z
+    .string()
+    .trim()
+    .max(140)
+    .transform((v) => v || null)
+    .nullable()
+    .optional(),
   dayOfMonth: z.number().int().min(1).max(31).nullable(),
   lastDay: z.boolean().optional(),
   amountCents: z.number().int(),

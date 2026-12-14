@@ -83,3 +83,15 @@ export function monthShortLabel(month: MonthKey): string {
     new Date(Date.UTC(y, m - 1, 1)),
   );
 }
+
+/** "lundi 21 décembre" (avec l'année si ce n'est pas celle de `thisMonth`). */
+export function fullDateLabel(month: MonthKey, day: number, thisMonth: MonthKey = currentMonth()): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(month.slice(0, 4) !== thisMonth.slice(0, 4) ? { year: "numeric" } : {}),
+  }).format(new Date(Date.UTC(y, m - 1, day)));
+}

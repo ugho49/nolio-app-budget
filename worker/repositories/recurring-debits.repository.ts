@@ -6,6 +6,7 @@ import type { RecurringDebit } from "../../shared/types";
 export type RecurringRow = typeof schema.recurringDebits.$inferSelect;
 export type NewRecurring = {
   label: string;
+  note?: string | null;
   dayOfMonth: number | null;
   lastDay?: boolean;
   amountCents: number;
@@ -22,6 +23,7 @@ export function toRecurring(r: RecurringRow): RecurringDebit {
     id: r.id,
     accountId: r.accountId,
     label: r.label,
+    note: r.note,
     dayOfMonth: r.dayOfMonth,
     lastDay: r.lastDay,
     amountCents: r.amountCents,

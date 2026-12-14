@@ -3,7 +3,7 @@ import { inArray } from "drizzle-orm";
 import { createDb, schema } from "../../worker/db/client";
 import { createRepositories, usersRepository, type Repositories } from "../../worker/repositories";
 import { loadMonth } from "../../worker/services/months.service";
-import { createRecurring } from "../../worker/services/recurring.service";
+import { createRecurring, updateRecurring } from "../../worker/services/recurring.service";
 import { currentMonth, shiftMonth } from "../../shared/month";
 
 // Tests contre un vrai Postgres migré (la CI en fournit un) : `DATABASE_URL=… bun run test`.
@@ -100,7 +100,13 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     );
     expect(template?.iconId).toBe(icon.id);
     const { entries } = await loadMonth(alice, thisMonth, TZ);
-    expect(entries.find((e) => e.recurringId === template!.id)?.iconId).toBe(icon.id);
+    const line = entries.find((e) => e.recurringId === template!.id);
+    expect(line?.iconId).toBe(icon.id);
+    expect(line?.note).toBeNull();
+    // Le détail d'un modèle suit sur ses lignes pas encore passées.
+    await updateRecurring(alice, template!.id, { note: "Abonnement Premium" }, TZ);
+    const updated = (await alice.entries.listForMonth(thisMonth)).find((e) => e.id === line!.id);
+    expect(updated?.note).toBe("Abonnement Premium");
 
     // Supprimer l'icône fait repasser comptes, modèles et lignes à l'icône automatique.
     await alice.accounts.update(account.id, { iconId: icon.id });
