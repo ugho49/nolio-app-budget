@@ -16,9 +16,12 @@ const UA = "Mozilla/5.0 (compatible; Nolio/1.0)";
 const QUOTE_TTL_S = 10 * 60;
 const SEARCH_TTL_S = 24 * 3600;
 
+type EdgeCache = { match(req: Request): Promise<Response | undefined>; put(req: Request, res: Response): Promise<void> };
+
 /** Lecture JSON avec cache edge (Cache API) quand il est disponible. */
 async function cachedJson(url: string, ttlSeconds: number): Promise<unknown | null> {
-  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  // Cache API du runtime Workers ; absent sous Node (tests), on lit alors sans cache.
+  const cache = (globalThis as { caches?: { default?: EdgeCache } }).caches?.default;
   const key = new Request(url);
   const hit = await cache?.match(key);
   if (hit) return hit.json();
