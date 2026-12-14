@@ -436,7 +436,7 @@ export function PositionForm({
               <input
                 id="pos-search"
                 className={`field pl-10 ${show("title") ? "border-danger" : ""}`}
-                placeholder="ISIN, ticker ou nom (ex. CW8, FR0011871128)"
+                placeholder="ISIN, ticker ou nom"
                 autoFocus={!initial}
                 autoComplete="off"
                 value={query}
@@ -542,20 +542,28 @@ export function PositionForm({
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
+        <div className="min-w-0">
           <label className="label" htmlFor="pos-date">
             Premier achat
           </label>
-          <input
-            id="pos-date"
-            type="date"
-            className="field"
-            max={new Date().toISOString().slice(0, 10)}
-            value={acquiredOn}
-            onChange={(e) => setAcquiredOn(e.target.value)}
-          />
+          <div className="relative">
+            <input
+              id="pos-date"
+              type="date"
+              className={`peer field ${acquiredOn ? "" : "text-transparent focus:text-ink"}`}
+              max={new Date().toISOString().slice(0, 10)}
+              value={acquiredOn}
+              onChange={(e) => setAcquiredOn(e.target.value)}
+            />
+            {/* iOS n'affiche rien dans un champ date vide (et Chrome un « jj/mm/aaaa » peu lisible). */}
+            {!acquiredOn && (
+              <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-muted/60 peer-focus:hidden">
+                Facultatif
+              </span>
+            )}
+          </div>
         </div>
-        <div>
+        <div className="min-w-0">
           <label className="label" htmlFor="pos-isin">
             ISIN <span className="font-normal">(facultatif)</span>
           </label>
