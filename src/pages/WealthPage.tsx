@@ -62,6 +62,7 @@ export function WealthPage() {
     (groups.get(g) ?? []).reduce((s, a) => s + signedBalance(a.kind as AccountKind, a.balanceCents), 0);
   // Comptes dont le solde n'a jamais été saisi : ils comptent pour 0 dans les totaux, on le dit.
   const unknown = data.accounts.filter((a) => !balanceKnown(a));
+  const unknownIn = (g: AssetGroup) => (groups.get(g) ?? []).filter((a) => !balanceKnown(a)).length;
   const assetGroups = GROUP_ORDER.filter((g) => g !== "debts" && groupTotal(g) > 0);
   const prev = data.history.length >= 2 ? data.history[data.history.length - 2].totalCents : null;
   const delta = prev !== null ? data.totalCents - prev : null;
@@ -120,6 +121,15 @@ export function WealthPage() {
                 </li>
               ))}
             </ul>
+            {unknown.length > 0 && (
+              <p className="mt-3 text-xs text-ink-muted">
+                Calculée sans les soldes inconnus (
+                {GROUP_ORDER.filter((g) => g !== "debts" && unknownIn(g) > 0)
+                  .map((g) => GROUP_LABELS[g].toLowerCase())
+                  .join(", ")}
+                ).
+              </p>
+            )}
           </section>
         )}
       </div>
@@ -132,7 +142,19 @@ export function WealthPage() {
                 <span className="size-2.5 rounded-full" style={{ background: GROUP_COLORS[g] }} />
                 {GROUP_LABELS[g]}
               </h3>
-              <Money cents={groupTotal(g)} round className="font-semibold" />
+              {/* Tous les soldes du groupe inconnus : pas de « 0 € ». Une partie inconnue : total partiel. */}
+              {unknownIn(g) === groups.get(g)!.length ? (
+                <span className="font-semibold text-ink-muted">Inconnu</span>
+              ) : (
+                <span className="text-right">
+                  <Money cents={groupTotal(g)} round className="block font-semibold" />
+                  {unknownIn(g) > 0 && (
+                    <span className="block text-xs text-ink-muted">
+                      hors {unknownIn(g)} solde{unknownIn(g) > 1 ? "s" : ""} inconnu{unknownIn(g) > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </span>
+              )}
             </div>
             <ul className="divide-y divide-line/70">
               {groups.get(g)!.map((a) => (
