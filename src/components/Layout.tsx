@@ -2,7 +2,7 @@ import { NavLink, Outlet, Navigate } from "react-router";
 import { CalendarCheck, LayoutGrid, PieChart, UserRound } from "lucide-react";
 import { useMe } from "../lib/queries";
 import { ApiError } from "../lib/api";
-import { EmptyState, Mascot } from "./Mascot";
+import { EmptyState, Mascot, Wordmark } from "./Mascot";
 
 const TABS = [
   { to: "/", label: "Mois", icon: CalendarCheck },
@@ -41,7 +41,7 @@ export function Layout() {
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:max-w-6xl lg:flex-row lg:gap-8 lg:px-6">
       {/* Desktop : barre latérale à gauche à la place des onglets du bas. */}
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-56 lg:shrink-0 lg:flex-col lg:py-8">
-        <img src="/brand/wordmark.png" alt="nolio" className="mb-10 ml-3 h-8 self-start" />
+        <Wordmark className="mb-10 ml-3 h-8 self-start" />
         <nav className="flex flex-col gap-1">
           {TABS.map(({ to, label, icon: Icon }) => (
             <NavLink
@@ -50,7 +50,7 @@ export function Layout() {
               end={to === "/"}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-2xl px-3 py-2.5 font-medium transition ${
-                  isActive ? "bg-mint-100 text-forest" : "text-ink-muted hover:bg-black/5"
+                  isActive ? "bg-mint-100 text-forest" : "text-ink-muted hover:bg-ink/5"
                 }`
               }
             >
@@ -59,20 +59,20 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <NavLink to="/profil" className="mt-auto flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-black/5">
+        <NavLink to="/profil" className="mt-auto flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-ink/5">
           <img
             src={user.avatarUrl ?? "/brand/avatar.webp"}
             alt=""
             referrerPolicy="no-referrer"
-            className="size-9 rounded-full bg-mint-100 object-cover ring-2 ring-white"
+            className="size-9 rounded-full bg-mint-100 object-cover ring-2 ring-surface"
           />
           <span className="min-w-0 truncate text-sm font-medium">{user.name ?? user.email}</span>
         </NavLink>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="pt-safe flex items-center justify-between px-5 pb-2 lg:hidden">
-          <img src="/brand/wordmark.png" alt="nolio" className="h-7" />
-          <NavLink to="/profil" className="size-10 overflow-hidden rounded-full bg-mint-100 ring-2 ring-white">
+          <Wordmark className="h-7" />
+          <NavLink to="/profil" className="size-10 overflow-hidden rounded-full bg-mint-100 ring-2 ring-surface">
             <img
               src={user.avatarUrl ?? "/brand/avatar.webp"}
               alt=""

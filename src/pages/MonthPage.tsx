@@ -265,7 +265,7 @@ function AccountBlock({
           onClick={() => toggle.mutate({ id: e.id, done: !isDone })}
           aria-label={isDone ? "Marquer comme à venir" : "Marquer comme passé"}
           className={`grid size-7 shrink-0 place-items-center rounded-full border-2 transition ${
-            isDone ? "border-mint bg-mint text-white" : late ? "border-gold" : "border-line"
+            isDone ? "border-mint bg-mint text-white dark:text-cream" : late ? "border-gold" : "border-line"
           }`}
         >
           {isDone && <Check className="size-4" strokeWidth={3} />}
@@ -282,7 +282,7 @@ function AccountBlock({
               {isTransfer(e.category) && (
                 <span className="rounded-full bg-mint-50 px-2 py-0.5 text-forest">virement interne</span>
               )}
-              {late && <span className="text-[#a87a2c]">pas encore passé</span>}
+              {late && <span className="text-gold-700">pas encore passé</span>}
             </span>
           </span>
           <Money cents={e.amountCents} className={`font-semibold ${isDone ? "text-ink-muted" : ""}`} />
@@ -331,7 +331,7 @@ function AccountBlock({
                 onClick={() => setShowDone((v) => !v)}
                 aria-expanded={showDone}
               >
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-mint text-white">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-mint text-white dark:text-cream">
                   <Check className="size-4" strokeWidth={3} />
                 </span>
                 <span className="flex-1">
@@ -372,7 +372,7 @@ function ReorderAccounts({
     <div className="space-y-4">
       <ul className="space-y-2">
         {order.map((a, i) => (
-          <li key={a.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
+          <li key={a.id} className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2.5">
             <AccountIcon institution={a.institution} kind={a.kind} iconId={a.institutionIconId} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{a.institution}</span>

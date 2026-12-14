@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 
+/* Mode sombre : classe « dark » posée sur <html> par src/lib/theme.ts (choix Clair / Sombre / Système du Profil). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --color-forest: #183d32;
@@ -17,7 +20,79 @@
   --color-danger: #c4553c;
   /* Hausse (plus-values, variations) : vert lisible, distinct du vert forêt des titres. */
   --color-gain: #23805a;
+  /* Surfaces posées sur le fond crème (cartes, champs, lignes de liste) : blanc en clair. */
+  --color-surface: #ffffff;
+  /* Liseré des cartes. */
+  --color-edge: #ffffff;
+  /* Fond rosé des encarts « dettes » / erreurs. */
+  --color-danger-50: #fbeee9;
+  /* Texte doré (« pas encore passé »). */
+  --color-gold-700: #a87a2c;
+  /* Voile derrière les feuilles du bas. */
+  --color-scrim: #252a28;
   --shadow-soft: 0 1px 2px rgb(37 42 40 / 0.04), 0 8px 24px -12px rgb(37 42 40 / 0.12);
+}
+
+/* Couleurs des graphiques (répartition des actifs, lignes d'un PEA), ajustées en sombre plus bas. */
+:root {
+  --chart-cash: #8ccfb0;
+  --chart-savings: #e9b96e;
+  --chart-investments: #183d32;
+  --chart-real-estate: #5e9c82;
+  --chart-other: #b9bdb5;
+  --chart-debts: #c4553c;
+  --chart-1: #183d32;
+  --chart-2: #8ccfb0;
+  --chart-3: #e9b96e;
+  --chart-4: #2f6b57;
+  --chart-5: #c9a063;
+  --chart-6: #5f9c84;
+  --chart-7: #a9d9c3;
+  --chart-8: #7a5a2e;
+  color-scheme: light;
+}
+
+/*
+ * Palette sombre : fond vert très profond, surfaces un cran plus claires. Les noms gardent leur rôle :
+ * « forest » reste la couleur des titres et du bouton principal (vert pâle sur fond sombre, texte
+ * « cream » foncé dessus), « mint-50/100 » restent les fonds teintés, « ink » le texte.
+ */
+.dark {
+  color-scheme: dark;
+  --color-forest: #cdeadb;
+  --color-forest-700: #b4dec8;
+  --color-mint: #7fc4a4;
+  --color-mint-100: #1f3a30;
+  --color-mint-50: #1a2f28;
+  --color-cream: #0f1714;
+  --color-gold: #e2b367;
+  --color-gold-100: #3a2f1c;
+  --color-gold-700: #e5bb73;
+  --color-ink: #e7ece9;
+  --color-ink-muted: #98a39e;
+  --color-line: #2a3833;
+  --color-danger: #ef8a72;
+  --color-danger-50: #3a221d;
+  --color-gain: #5fcf9c;
+  --color-surface: #18231f;
+  --color-edge: #22302b;
+  --color-scrim: #000000;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+
+  --chart-cash: #7fc4a4;
+  --chart-savings: #e2b367;
+  --chart-investments: #3f8f70;
+  --chart-real-estate: #a9d9c3;
+  --chart-other: #7d8580;
+  --chart-debts: #ef8a72;
+  --chart-1: #3f8f70;
+  --chart-2: #7fc4a4;
+  --chart-3: #e2b367;
+  --chart-4: #cdeadb;
+  --chart-5: #b8894a;
+  --chart-6: #5fae8c;
+  --chart-7: #2c6b55;
+  --chart-8: #e9cf9e;
 }
 
 html,
@@ -32,7 +107,7 @@ body {
 }
 
 @utility card {
-  @apply bg-white/80 rounded-3xl shadow-soft border border-white;
+  @apply bg-surface/80 rounded-3xl shadow-soft border border-edge;
 }
 
 @utility btn {
@@ -45,11 +120,11 @@ body {
   @apply btn bg-mint-100 text-forest hover:bg-mint-50;
 }
 @utility btn-ghost {
-  @apply btn text-ink-muted hover:bg-black/5;
+  @apply btn text-ink-muted hover:bg-ink/5;
 }
 
 @utility field {
-  @apply w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none transition focus:border-mint focus:ring-4 focus:ring-mint/25;
+  @apply w-full rounded-2xl border border-line bg-surface px-4 py-3 text-base outline-none transition focus:border-mint focus:ring-4 focus:ring-mint/25;
 }
 @utility label {
   @apply mb-1.5 block text-sm font-medium text-ink-muted;

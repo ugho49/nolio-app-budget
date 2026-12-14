@@ -104,7 +104,7 @@ export function BalanceChart({
                 onClick={() => setPeriod(p.id)}
                 aria-pressed={p.id === active.id}
                 className={`rounded-full px-3 py-1.5 font-medium transition ${
-                  p.id === active.id ? "bg-white text-forest shadow-sm" : "text-ink-muted"
+                  p.id === active.id ? "bg-surface text-forest shadow-sm dark:bg-forest/15" : "text-ink-muted"
                 }`}
               >
                 {p.label}
@@ -166,7 +166,7 @@ export function BalanceChart({
             {/* Points visibles tant qu'ils restent espacés ; sinon seule la courbe (le toucher pointe quand même). */}
             {marks.length <= 12 &&
               marks.map((p) => (
-                <circle key={p.date} cx={sx(p.date)} cy={sy(p.cents)} r="3" fill="var(--color-forest)" stroke="white" strokeWidth="2" />
+                <circle key={p.date} cx={sx(p.date)} cy={sy(p.cents)} r="3" fill="var(--color-forest)" stroke="var(--color-surface)" strokeWidth="2" />
               ))}
             <text x={PAD.left} y={H - 6} className="fill-ink-muted text-[11px]">
               {xLabel(first.date)}
@@ -179,7 +179,7 @@ export function BalanceChart({
             {hovered && (
               <g pointerEvents="none">
                 <line x1={sx(hovered.date)} x2={sx(hovered.date)} y1={PAD.top} y2={PAD.top + innerH} stroke="var(--color-ink-muted)" strokeOpacity="0.4" />
-                <circle cx={sx(hovered.date)} cy={sy(hovered.cents)} r="5" fill="var(--color-forest)" stroke="white" strokeWidth="2" />
+                <circle cx={sx(hovered.date)} cy={sy(hovered.cents)} r="5" fill="var(--color-forest)" stroke="var(--color-surface)" strokeWidth="2" />
               </g>
             )}
           </svg>

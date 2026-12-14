@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../lib/api";
-import { Mascot } from "../components/Mascot";
+import { Mascot, Wordmark } from "../components/Mascot";
 
 const ERRORS: Record<string, string> = {
   forbidden: "Ce compte Google n'est pas autorisé sur cette instance de Nolio.",
@@ -23,12 +23,14 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
-      <img src="/brand/logo.png" alt="nolio" className="h-14" />
+      <img src="/brand/logo.png" alt="nolio" className="h-14 dark:hidden" />
+      {/* En sombre, le logo complet (tête vert foncé) se perdrait : logo texte seul, Noli est juste dessous. */}
+      <Wordmark className="hidden h-12 dark:block" />
       <Mascot mood="hello" className="my-6 h-64" />
       <h1 className="text-2xl font-semibold tracking-tight">Ton budget, sous contrôle.</h1>
       <p className="mt-2 text-ink-muted">Tes prélèvements du mois et tout ton patrimoine, au même endroit.</p>
-      {error && <p className="mt-4 rounded-2xl bg-[#fbeee9] px-4 py-3 text-sm text-danger">{ERRORS[error] ?? "Erreur de connexion."}</p>}
-      <a href="/api/auth/google" className="btn mt-8 w-full border border-line bg-white text-ink shadow-soft">
+      {error && <p className="mt-4 rounded-2xl bg-danger-50 px-4 py-3 text-sm text-danger">{ERRORS[error] ?? "Erreur de connexion."}</p>}
+      <a href="/api/auth/google" className="btn mt-8 w-full border border-line bg-surface text-ink shadow-soft">
         <GoogleIcon /> Continuer avec Google
       </a>
       {config.data?.devAuth && (
