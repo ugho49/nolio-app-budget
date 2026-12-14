@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import { createDebit, entryToForm, scheduleText, updateEntry as patchEntry } from "../lib/debits";
-import { useAccounts, useInvalidateAll, useMonth, useToggleEntry } from "../lib/queries";
+import { useInvalidateAll, useMonth, useToggleEntry } from "../lib/queries";
 import { isTransfer } from "../../shared/categories";
 import { currentMonth, effectiveDay, monthLabel, shiftMonth, todayDay } from "../../shared/month";
 import type { MonthEntry, MonthView } from "../../shared/types";
@@ -21,14 +21,6 @@ type AccountWithEntries = MonthView["accounts"][number];
 
 const sum = (es: MonthEntry[]) => es.reduce((s, e) => s + e.amountCents, 0);
 
-/** Virements internes pas encore passés qui arrivent sur ce compte. */
-const incomingPending = (all: MonthEntry[], accountId: string) =>
-  sum(all.filter((e) => !e.doneAt && e.transferAccountId === accountId));
-
-/** Solde estimé en fin de mois : ce qui part encore (virements compris), plus les virements à recevoir. */
-const endOfMonth = (a: AccountWithEntries, all: MonthEntry[]) =>
-  a.balanceCents - sum(a.entries.filter((e) => !e.doneAt)) + incomingPending(all, a.id);
-
 export function MonthPage() {
   const thisMonth = currentMonth();
   const [month, setMonth] = useState(thisMonth);
@@ -38,7 +30,6 @@ export function MonthPage() {
   const [reordering, setReordering] = useState(false);
   const invalidate = useInvalidateAll();
 
-  const { data: allAccounts } = useAccounts();
   const all = data?.accounts.flatMap((a) => a.entries) ?? [];
   // Un virement vers un autre de ses comptes n'est pas une dépense : il reste hors du total du mois.
   const spending = all.filter((e) => !isTransfer(e.category));
@@ -129,7 +120,7 @@ export function MonthPage() {
 
           {month >= thisMonth &&
             data.accounts
-              .filter((a) => a.balanceUpdatedAt && endOfMonth(a, all) < 0)
+              .filter((a) => a.balanceUpdatedAt && a.balanceCents - sum(a.entries.filter((e) => !e.doneAt)) < 0)
               .map((a) => (
                 <section key={a.id} className="card flex items-center gap-3 border-gold bg-gold-100/70 p-4">
                   <Mascot mood="worried" className="h-20" />
@@ -139,7 +130,7 @@ export function MonthPage() {
                     </span>{" "}
                     risque de passer dans le rouge : solde estimé en fin de mois{" "}
                     <Money
-                      cents={endOfMonth(a, all)}
+                      cents={a.balanceCents - sum(a.entries.filter((e) => !e.doneAt))}
                       className="font-semibold text-danger"
                     />
                     .
@@ -168,14 +159,6 @@ export function MonthPage() {
               <AccountBlock
                 key={a.id}
                 account={a}
-                endOfMonthCents={endOfMonth(a, all)}
-                accountName={(id) => {
-                  const t = allAccounts?.find((x) => x.id === id);
-                  if (!t) return null;
-                  // Court sur mobile : la banque suffit quand elle n'a qu'un compte.
-                  const alone = allAccounts!.filter((x) => x.institution === t.institution).length === 1;
-                  return alone ? t.institution : t.name;
-                }}
                 month={month}
                 isCurrent={month === thisMonth}
                 onEdit={setEditing}
@@ -208,7 +191,6 @@ export function MonthPage() {
               <DebitForm
                 key={adding.mode}
                 mode={adding.mode}
-                accountId={adding.account.id}
                 defaultMonth={month}
                 submitLabel="Ajouter"
                 pending={addEntry.isPending}
@@ -238,7 +220,6 @@ export function MonthPage() {
             <DebitForm
               key={editing.id}
               mode={editing.kind === "one_off" ? "one_off" : "entry"}
-              accountId={editing.accountId}
               initial={entryToForm(editing)}
               submitLabel="Enregistrer"
               pending={updateEntry.isPending || deleteEntry.isPending}
@@ -254,17 +235,12 @@ export function MonthPage() {
 
 function AccountBlock({
   account,
-  endOfMonthCents,
-  accountName,
   month,
   isCurrent,
   onEdit,
   onAdd,
 }: {
   account: AccountWithEntries;
-  endOfMonthCents: number;
-  /** Nom affiché du compte destinataire d'un virement. */
-  accountName: (id: string) => string | null;
   month: string;
   isCurrent: boolean;
   onEdit: (e: MonthEntry) => void;
@@ -292,7 +268,7 @@ function AccountBlock({
             </div>
             {account.balanceUpdatedAt && (
               <div className="text-xs text-ink-muted">
-                fin de mois ≈ <Money cents={endOfMonthCents} />
+                fin de mois ≈ <Money cents={account.balanceCents - remaining} />
               </div>
             )}
           </div>
@@ -331,9 +307,7 @@ function AccountBlock({
                       <span className="whitespace-nowrap">{scheduleText(month, day, isDone)}</span>
                       {e.kind === "one_off" && <span className="rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
                       {isTransfer(e.category) && (
-                        <span className="truncate rounded-full bg-mint-50 px-2 py-0.5 text-forest">
-                          virement{e.transferAccountId && accountName(e.transferAccountId) ? ` → ${accountName(e.transferAccountId)}` : " interne"}
-                        </span>
+                        <span className="rounded-full bg-mint-50 px-2 py-0.5 text-forest">virement interne</span>
                       )}
                       {late && <span className="text-[#a87a2c]">pas encore passé</span>}
                     </span>

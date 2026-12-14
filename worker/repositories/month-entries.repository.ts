@@ -15,7 +15,6 @@ export type NewOneOff = {
   amountCents: number;
   category: Category;
   iconId?: string | null;
-  transferAccountId?: string | null;
   done?: boolean;
 };
 export type EntryPatch = Partial<{
@@ -27,10 +26,9 @@ export type EntryPatch = Partial<{
   amountCents: number;
   category: Category;
   iconId: string | null;
-  transferAccountId: string | null;
   done: boolean;
 }>;
-type TemplateFields = Partial<Pick<RecurringRow, "label" | "note" | "dayOfMonth" | "lastDay" | "amountCents" | "category" | "iconId" | "transferAccountId">>;
+type TemplateFields = Partial<Pick<RecurringRow, "label" | "note" | "dayOfMonth" | "lastDay" | "amountCents" | "category" | "iconId">>;
 
 export function toEntry(e: EntryRow): MonthEntry {
   return {
@@ -45,7 +43,6 @@ export function toEntry(e: EntryRow): MonthEntry {
     amountCents: e.amountCents,
     category: e.category as Category,
     iconId: e.iconId,
-    transferAccountId: e.transferAccountId,
     kind: e.kind as MonthEntry["kind"],
     doneAt: e.doneAt?.toISOString() ?? null,
   };
@@ -150,7 +147,6 @@ export function monthEntriesRepository(db: Db, userId: string) {
               amountCents: tpl.amountCents,
               category: tpl.category,
               iconId: tpl.iconId,
-              transferAccountId: tpl.transferAccountId,
               kind: "recurring",
             })),
           ),
@@ -161,19 +157,11 @@ export function monthEntriesRepository(db: Db, userId: string) {
       if (Object.keys(fields).length === 0) return;
       await db.update(t).set(fields).where(pendingOf(recurringId, fromMonth));
     },
-    /**
-     * Change le classement (catégorie, compte destinataire) des lignes d'un modèle à partir d'un mois,
-     * y compris celles déjà passées : le montant et la date ne bougent pas.
-     */
-    async reclassifyOfTemplate(
-      recurringId: string,
-      fromMonth: string,
-      fields: Partial<Pick<RecurringRow, "category" | "transferAccountId">>,
-    ) {
-      if (Object.keys(fields).length === 0) return;
+    /** Change la catégorie des lignes d'un modèle à partir d'un mois, y compris celles déjà passées. */
+    async recategorizeOfTemplate(recurringId: string, fromMonth: string, category: Category) {
       await db
         .update(t)
-        .set(fields)
+        .set({ category })
         .where(and(eq(t.userId, userId), eq(t.recurringId, recurringId), gte(t.month, fromMonth)));
     },
     async deletePendingOfTemplate(recurringId: string, fromMonth: string) {

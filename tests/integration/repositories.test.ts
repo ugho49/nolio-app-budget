@@ -174,13 +174,12 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect((await repos.entries.listUpcomingOneOffs(account.id, thisMonth)).map((e) => e.id)).toEqual([undated!.id]);
   });
 
-  it("copies a transfer's target account and reclassifies already-checked lines of the month", async () => {
+  it("recategorizes already-checked lines of the month when a template becomes a transfer", async () => {
     const repos = await newUser("transfer");
-    const source = await newAccount(repos);
-    const target = await newAccount(repos);
+    const account = await newAccount(repos);
     const template = await createRecurring(
       repos,
-      source.id,
+      account.id,
       { label: "Revolut", dayOfMonth: 1, amountCents: 90000, category: "autre", startMonth: thisMonth },
       TZ,
     );
@@ -188,18 +187,9 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     const line = entries.find((e) => e.recurringId === template!.id)!;
     await repos.entries.update(line.id, { done: true });
 
-    await updateRecurring(repos, template!.id, { category: "virement", transferAccountId: target.id }, TZ);
+    await updateRecurring(repos, template!.id, { category: "virement" }, TZ);
     const after = (await repos.entries.listForMonth(thisMonth)).find((e) => e.id === line.id)!;
-    expect(after).toMatchObject({ category: "virement", transferAccountId: target.id, amountCents: 90000 });
+    expect(after).toMatchObject({ category: "virement", amountCents: 90000 });
     expect(after.doneAt).not.toBeNull();
-
-    // Le mois suivant hérite du compte destinataire.
-    const next = shiftMonth(thisMonth, 1);
-    const nextEntries = (await loadMonth(repos, next, TZ)).entries.filter((e) => e.recurringId === template!.id);
-    expect(nextEntries.map((e) => e.transferAccountId)).toEqual([target.id]);
-
-    // Supprimer le compte destinataire remet la destination à null.
-    await db.delete(schema.accounts).where(inArray(schema.accounts.id, [target.id]));
-    expect((await repos.recurring.get(template!.id))!.transferAccountId).toBeNull();
   });
 });

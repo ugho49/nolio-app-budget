@@ -1,4 +1,0 @@
-ALTER TABLE "month_entries" ADD COLUMN "transfer_account_id" uuid;--> statement-breakpoint
-ALTER TABLE "recurring_debits" ADD COLUMN "transfer_account_id" uuid;--> statement-breakpoint
-ALTER TABLE "month_entries" ADD CONSTRAINT "month_entries_transfer_account_id_accounts_id_fk" FOREIGN KEY ("transfer_account_id") REFERENCES "public"."accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "recurring_debits" ADD CONSTRAINT "recurring_debits_transfer_account_id_accounts_id_fk" FOREIGN KEY ("transfer_account_id") REFERENCES "public"."accounts"("id") ON DELETE set null ON UPDATE no action;

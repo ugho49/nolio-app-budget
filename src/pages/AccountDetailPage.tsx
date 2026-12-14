@@ -244,7 +244,6 @@ export function AccountDetailPage() {
       <Sheet open={sheet === "add-recurring"} onClose={close} title="Nouveau prélèvement récurrent">
         <DebitForm
           mode="recurring"
-          accountId={account.id}
           submitLabel="Ajouter"
           pending={addDebit.isPending}
           onSubmit={(v) => addDebit.mutate({ mode: "recurring", v })}
@@ -253,7 +252,6 @@ export function AccountDetailPage() {
       <Sheet open={sheet === "add-one-off"} onClose={close} title="Nouveau prélèvement unique">
         <DebitForm
           mode="one_off"
-          accountId={account.id}
           submitLabel="Ajouter"
           pending={addDebit.isPending}
           onSubmit={(v) => addDebit.mutate({ mode: "one_off", v })}
@@ -265,7 +263,6 @@ export function AccountDetailPage() {
             <DebitForm
               key={editingDebit.id}
               mode="recurring"
-              accountId={account.id}
               initial={editingDebit}
               submitLabel="Enregistrer"
               pending={updateDebit.isPending || deleteDebit.isPending}
@@ -286,7 +283,6 @@ export function AccountDetailPage() {
           <DebitForm
             key={editingEntry.id}
             mode="one_off"
-            accountId={account.id}
             initial={entryToForm(editingEntry)}
             submitLabel="Enregistrer"
             pending={updateOneOff.isPending || deleteOneOff.isPending}
