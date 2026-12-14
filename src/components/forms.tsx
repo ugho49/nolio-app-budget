@@ -5,6 +5,7 @@ import { parseAmountToCents } from "../../shared/money";
 import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
 import type { Account } from "../../shared/types";
 import { AccountIcon, DebitIcon, IconField } from "./BrandIcon";
+import { useInstitutions } from "../lib/queries";
 
 const centsToInput = (c: number | undefined) =>
   c === undefined ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
@@ -44,6 +45,8 @@ export type DebitFormValue = {
   category: Category;
   /** Icône envoyée par l'utilisateur (null = automatique). */
   iconId?: string | null;
+  /** false = logo deviné retiré : icône de la catégorie. */
+  brandIcon?: boolean;
   /** Récurrent : fréquence et première échéance. */
   intervalMonths?: number;
   startMonth?: string;
@@ -85,6 +88,7 @@ export function DebitForm({
   const [category, setCategory] = useState<Category>(initial?.category ?? "autre");
   const [categoryTouched, setCategoryTouched] = useState(!!initial?.category);
   const [iconId, setIconId] = useState<string | null>(initial?.iconId ?? null);
+  const [brandIcon, setBrandIcon] = useState(initial?.brandIcon ?? true);
   const [intervalMonths, setIntervalMonths] = useState(initial?.intervalMonths ?? 1);
   const [startMonth, setStartMonth] = useState(initial?.startMonth ?? baseMonth);
   const [dated, setDated] = useState(initial ? initial.month != null : true);
@@ -126,6 +130,7 @@ export function DebitForm({
           amountCents: amountCents!,
           category,
           iconId,
+          brandIcon,
         };
         if (mode === "recurring") onSubmit({ ...base, intervalMonths, startMonth });
         else if (mode === "one_off") onSubmit({ ...base, month: dated ? month : null });
@@ -332,7 +337,9 @@ export function DebitForm({
         onChange={setIconId}
         guessKind="any"
         guessText={label}
-        preview={(id) => <DebitIcon label={label} category={category} iconId={id} />}
+        brandIcon={brandIcon}
+        onBrandIconChange={setBrandIcon}
+        preview={(id) => <DebitIcon label={label} category={category} iconId={id} brandIcon={brandIcon} />}
       />
       <div className="flex gap-3 pt-1">
         {onDelete && (
@@ -361,7 +368,6 @@ export type AccountFormValue = {
   kind: AccountKind;
   balanceCents?: number;
   trackDebits: boolean;
-  iconId: string | null;
 };
 
 export function AccountForm({
@@ -381,9 +387,10 @@ export function AccountForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [kind, setKind] = useState<AccountKind>((initial?.kind as AccountKind) ?? "checking");
   const [balance, setBalance] = useState("");
-  const [trackDebits, setTrackDebits] = useState(initial?.trackDebits ?? kind === "checking");
-  const [iconId, setIconId] = useState<string | null>(initial?.iconId ?? null);
+  const [trackDebits, setTrackDebits] = useState(initial?.trackDebits ?? (kind === "checking" || kind === "joint"));
   const isNew = !initial?.id;
+  const { data: institutions } = useInstitutions();
+  const suggestions = [...new Set([...(institutions ?? []).map((i) => i.name), ...INSTITUTION_SUGGESTIONS])];
   const balanceCents = balance ? parseAmountToCents(balance) : undefined;
   const errs = useShowErrors();
   const errors = {
@@ -405,7 +412,6 @@ export function AccountForm({
           institution: institution.trim(),
           kind,
           trackDebits,
-          iconId,
           ...(isNew && balanceCents != null ? { balanceCents } : {}),
         });
       }}
@@ -426,8 +432,14 @@ export function AccountForm({
           onChange={(e) => setInstitution(e.target.value)}
         />
         {bad("institution") && <FieldError id="institution-error">{errors.institution}</FieldError>}
+        {!isNew && (
+          <p className="mt-1.5 text-xs text-ink-muted">
+            Changer ce nom déplace le compte vers cet établissement. Pour renommer l'établissement ou changer son
+            icône, utilise le crayon à côté de son nom dans Comptes.
+          </p>
+        )}
         <datalist id="institutions">
-          {INSTITUTION_SUGGESTIONS.map((i) => (
+          {suggestions.map((i) => (
             <option key={i} value={i} />
           ))}
         </datalist>
@@ -457,7 +469,7 @@ export function AccountForm({
               key={k}
               onClick={() => {
                 setKind(k);
-                if (isNew) setTrackDebits(k === "checking");
+                if (isNew) setTrackDebits(k === "checking" || k === "joint");
               }}
               className={`rounded-full border px-3 py-1.5 text-sm ${
                 kind === k ? "border-forest bg-forest text-cream" : "border-line bg-white text-ink-muted"
@@ -487,13 +499,6 @@ export function AccountForm({
           {bad("balance") && <FieldError id="balance-error">{errors.balance}</FieldError>}
         </div>
       )}
-      <IconField
-        value={iconId}
-        onChange={setIconId}
-        guessKind="bank"
-        guessText={institution}
-        preview={(id) => <AccountIcon institution={institution} kind={kind} iconId={id} />}
-      />
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
         <span>
           <span className="block font-medium">Suivi des prélèvements</span>
@@ -563,6 +568,64 @@ export function BalanceForm({
         </div>
         {bad && <FieldError id="bal-error">{error}</FieldError>}
       </div>
+      <button className="btn-primary w-full" disabled={pending}>
+        Enregistrer
+      </button>
+    </form>
+  );
+}
+
+export type InstitutionFormValue = { name: string; iconId: string | null };
+
+/** Nom et icône d'un établissement : valent pour tous ses comptes. */
+export function InstitutionForm({
+  initial,
+  onSubmit,
+  pending,
+  error,
+}: {
+  initial: InstitutionFormValue;
+  onSubmit: (v: InstitutionFormValue) => void;
+  pending?: boolean;
+  error?: string | null;
+}) {
+  const [name, setName] = useState(initial.name);
+  const [iconId, setIconId] = useState<string | null>(initial.iconId);
+  const errs = useShowErrors();
+  const nameError = name.trim() ? null : "Indique le nom de l'établissement";
+  const bad = !!nameError && errs.show("name");
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (nameError) return errs.submitAttempt();
+        onSubmit({ name: name.trim(), iconId });
+      }}
+    >
+      <div>
+        <label className="label" htmlFor="institution-name">
+          Nom
+        </label>
+        <input
+          id="institution-name"
+          className={`field ${bad ? "border-danger" : ""}`}
+          aria-invalid={bad}
+          onBlur={errs.blur("name")}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        {bad && <FieldError id="institution-name-error">{nameError}</FieldError>}
+        {error && <FieldError id="institution-error">{error}</FieldError>}
+      </div>
+      <IconField
+        value={iconId}
+        onChange={setIconId}
+        guessKind="bank"
+        guessText={name}
+        preview={(id) => <AccountIcon institution={name} iconId={id} />}
+      />
       <button className="btn-primary w-full" disabled={pending}>
         Enregistrer
       </button>

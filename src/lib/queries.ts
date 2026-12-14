@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Account, MonthEntry, MonthView, NetWorthView, RecurringDebit, User } from "../../shared/types";
+import type { Account, Institution, MonthEntry, MonthView, NetWorthView, RecurringDebit, User } from "../../shared/types";
 
 export const qk = {
   me: ["me"] as const,
   accounts: ["accounts"] as const,
+  institutions: ["institutions"] as const,
   month: (m: string) => ["month", m] as const,
   recurring: (accountId: string) => ["recurring", accountId] as const,
   upcoming: (accountId: string) => ["upcoming", accountId] as const,
@@ -13,6 +14,8 @@ export const qk = {
 
 export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => api<User>("/me"), retry: false });
 export const useAccounts = () => useQuery({ queryKey: qk.accounts, queryFn: () => api<Account[]>("/accounts") });
+export const useInstitutions = () =>
+  useQuery({ queryKey: qk.institutions, queryFn: () => api<Institution[]>("/institutions") });
 export const useMonth = (month: string) =>
   useQuery({ queryKey: qk.month(month), queryFn: () => api<MonthView>(`/months/${month}`) });
 export const useNetWorth = () => useQuery({ queryKey: qk.networth, queryFn: () => api<NetWorthView>("/networth") });
@@ -28,6 +31,7 @@ export function useInvalidateAll() {
   return () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: qk.accounts }),
+      qc.invalidateQueries({ queryKey: qk.institutions }),
       qc.invalidateQueries({ queryKey: ["month"] }),
       qc.invalidateQueries({ queryKey: ["recurring"] }),
       qc.invalidateQueries({ queryKey: ["upcoming"] }),

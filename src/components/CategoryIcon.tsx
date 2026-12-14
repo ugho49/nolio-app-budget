@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Baby,
+  Building,
   Car,
   CreditCard,
   Dumbbell,
@@ -30,6 +31,7 @@ import type { Category } from "../../shared/categories";
 
 const ICONS: Record<Category, typeof Home> = {
   logement: Home,
+  charges: Building,
   alimentation: ShoppingBasket,
   restaurants: UtensilsCrossed,
   transport: Car,

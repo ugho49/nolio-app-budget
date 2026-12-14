@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import { CalendarCheck, ChevronRight, Plus } from "lucide-react";
-import { api } from "../lib/api";
+import { CalendarCheck, ChevronRight, Pencil, Plus } from "lucide-react";
+import { api, ApiError } from "../lib/api";
 import { useAccounts, useInvalidateAll } from "../lib/queries";
 import { ACCOUNT_KIND_LABELS, signedBalance, type AccountKind } from "../../shared/accounts";
 import type { Account } from "../../shared/types";
 import { Columns } from "../components/Columns";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
-import { AccountForm, type AccountFormValue } from "../components/forms";
+import { AccountForm, InstitutionForm, type AccountFormValue, type InstitutionFormValue } from "../components/forms";
 import { EmptyState } from "../components/Mascot";
 import { AccountIcon, AccountKindIcon } from "../components/BrandIcon";
 
@@ -19,6 +19,7 @@ type Creating = string | null;
 export function AccountsPage() {
   const { data, isPending } = useAccounts();
   const [creating, setCreating] = useState<Creating>(null);
+  const [editing, setEditing] = useState<{ id: string } & InstitutionFormValue | null>(null);
   const invalidate = useInvalidateAll();
   const navigate = useNavigate();
   const create = useMutation({
@@ -30,8 +31,18 @@ export function AccountsPage() {
     },
   });
 
+  const editInstitution = useMutation({
+    mutationFn: ({ id, ...v }: { id: string } & InstitutionFormValue) =>
+      api(`/institutions/${id}`, { method: "PATCH", json: v }),
+    onSuccess: () => {
+      setEditing(null);
+      invalidate();
+    },
+  });
+
+  // Un groupe par établissement, dans l'ordre de leur premier compte.
   const byInstitution = new Map<string, Account[]>();
-  for (const a of data ?? []) byInstitution.set(a.institution, [...(byInstitution.get(a.institution) ?? []), a]);
+  for (const a of data ?? []) byInstitution.set(a.institutionId, [...(byInstitution.get(a.institutionId) ?? []), a]);
 
   return (
     <div className="space-y-4 pt-2">
@@ -49,12 +60,15 @@ export function AccountsPage() {
         </EmptyState>
       ) : (
         <Columns>
-          {[...byInstitution.entries()].map(([institution, accounts]) => (
+          {[...byInstitution.entries()].map(([institutionId, accounts]) => (
             <InstitutionCard
-              key={institution}
-              institution={institution}
+              key={institutionId}
               accounts={accounts}
-              onAdd={() => setCreating(institution)}
+              onAdd={() => setCreating(accounts[0].institution)}
+              onEdit={() => {
+                editInstitution.reset();
+                setEditing({ id: institutionId, name: accounts[0].institution, iconId: accounts[0].institutionIconId });
+              }}
             />
           ))}
         </Columns>
@@ -74,33 +88,60 @@ export function AccountsPage() {
           />
         )}
       </Sheet>
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title="Modifier l'établissement">
+        {editing && (
+          <>
+            <p className="-mt-2 mb-4 text-sm text-ink-muted">Le nom et l'icône valent pour tous ses comptes.</p>
+            <InstitutionForm
+              key={editing.id}
+              initial={editing}
+              pending={editInstitution.isPending}
+              error={
+                editInstitution.error instanceof ApiError && editInstitution.error.status === 409
+                  ? "Un autre établissement porte déjà ce nom."
+                  : editInstitution.isError
+                    ? "Impossible d'enregistrer, réessaie."
+                    : null
+              }
+              onSubmit={(v) => editInstitution.mutate({ id: editing.id, ...v })}
+            />
+          </>
+        )}
+      </Sheet>
     </div>
   );
 }
 
 function InstitutionCard({
-  institution,
   accounts,
   onAdd,
+  onEdit,
 }: {
-  institution: string;
   accounts: Account[];
   onAdd: () => void;
+  onEdit: () => void;
 }) {
+  const { institution, institutionIconId } = accounts[0];
   const total = accounts.reduce((s, a) => s + signedBalance(a.kind as AccountKind, a.balanceCents), 0);
-  // Le logo de la banque n'apparaît qu'une fois, dans l'en-tête ; une icône perso d'un des comptes le remplace.
-  const customIcon = accounts.find((a) => a.iconId)?.iconId ?? null;
 
   return (
     <section className="card overflow-hidden">
       <header className="flex items-center gap-3 border-b border-line/70 px-5 py-4">
-        <AccountIcon institution={institution} iconId={customIcon} />
+        <AccountIcon institution={institution} iconId={institutionIconId} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{institution}</h2>
           <div className="text-xs text-ink-muted">
             {accounts.length} compte{accounts.length > 1 ? "s" : ""} · <Money cents={total} />
           </div>
         </div>
+        <button
+          className="btn-ghost p-2"
+          onClick={onEdit}
+          aria-label={`Modifier l'établissement ${institution}`}
+          title="Modifier le nom ou l'icône"
+        >
+          <Pencil className="size-4" />
+        </button>
       </header>
       <ul className="divide-y divide-line/70">
         {accounts.map((a) => (

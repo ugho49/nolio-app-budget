@@ -1,12 +1,14 @@
 import type { Db } from "../db/client";
 import { accountsRepository } from "./accounts.repository";
 import { iconsRepository } from "./icons.repository";
+import { institutionsRepository } from "./institutions.repository";
 import { monthEntriesRepository } from "./month-entries.repository";
 import { recurringDebitsRepository } from "./recurring-debits.repository";
 
 export { usersRepository, type GoogleProfile } from "./users.repository";
 export { sessionsRepository } from "./sessions.repository";
 export { toAccount } from "./accounts.repository";
+export { toInstitution } from "./institutions.repository";
 export { toRecurring } from "./recurring-debits.repository";
 export { toEntry } from "./month-entries.repository";
 
@@ -17,6 +19,7 @@ export { toEntry } from "./month-entries.repository";
 export function createRepositories(db: Db, userId: string) {
   return {
     accounts: accountsRepository(db, userId),
+    institutions: institutionsRepository(db, userId),
     recurring: recurringDebitsRepository(db, userId),
     entries: monthEntriesRepository(db, userId),
     icons: iconsRepository(db, userId),

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Building2, Coins, ChartLine, Home, ImagePlus, Landmark, PiggyBank, Trash2, Wallet } from "lucide-react";
+import { Building2, ChartLine, Coins, Home, ImagePlus, Landmark, PiggyBank, Trash2, Undo2, Users, Wallet, X } from "lucide-react";
 import {
   siApple,
   siApplemusic,
@@ -118,20 +118,24 @@ export function DebitIcon({
   label,
   category,
   iconId,
+  brandIcon = true,
   className = "",
 }: {
   label: string;
   category: Category | string;
   iconId?: string | null;
+  /** false = logo deviné retiré : icône de la catégorie. */
+  brandIcon?: boolean;
   className?: string;
 }) {
-  const brand = findBrand(label);
+  const brand = brandIcon ? findBrand(label) : null;
   const fallback = brand ? <BrandTile brand={brand} className={className} /> : <CategoryIcon category={category} className={className} />;
   return iconId ? <UploadedTile id={iconId} fallback={fallback} className={className} /> : fallback;
 }
 
 const KIND_ICONS: Partial<Record<AccountKind, typeof Wallet>> = {
   checking: Wallet,
+  joint: Users,
   savings: PiggyBank,
   life_insurance: Landmark,
   pea: ChartLine,
@@ -185,9 +189,14 @@ export function IconField({
   preview,
   guessKind,
   guessText,
+  brandIcon,
+  onBrandIconChange,
 }: {
   value: string | null;
   onChange: (iconId: string | null) => void;
+  /** Si fourni : permet de retirer le logo deviné quand il est faux (icône de la catégorie à la place). */
+  brandIcon?: boolean;
+  onBrandIconChange?: (brandIcon: boolean) => void;
   /** Rendu de l'icône pour un iconId donné (null = automatique). */
   preview: (iconId: string | null) => React.ReactNode;
   guessKind: BrandKind | "any";
@@ -196,7 +205,9 @@ export function IconField({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const guessed = findBrand(guessText, guessKind === "any" ? undefined : guessKind);
+  const detected = findBrand(guessText, guessKind === "any" ? undefined : guessKind);
+  const guessed = brandIcon === false ? null : detected;
+  const canToggleBrand = !value && !!detected && !!onBrandIconChange;
 
   return (
     <div>
@@ -204,7 +215,13 @@ export function IconField({
       <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3">
         {preview(value)}
         <span className="min-w-0 flex-1 text-sm text-ink-muted">
-          {value ? "Image perso" : guessed ? `Automatique : ${guessed.name}` : "Automatique"}
+          {value
+            ? "Image perso"
+            : guessed
+              ? `Automatique : ${guessed.name}`
+              : detected && brandIcon === false
+                ? "Icône de la catégorie"
+                : "Automatique"}
         </span>
         <input
           ref={input}
@@ -226,6 +243,22 @@ export function IconField({
             }
           }}
         />
+        {canToggleBrand &&
+          (brandIcon === false ? (
+            <button type="button" className="btn-ghost px-2 py-2 text-sm" onClick={() => onBrandIconChange!(true)}>
+              <Undo2 className="size-4" /> Logo
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-ghost p-2"
+              onClick={() => onBrandIconChange!(false)}
+              aria-label={`Retirer le logo ${detected!.name}`}
+              title="Ce n'est pas le bon logo : utiliser l'icône de la catégorie"
+            >
+              <X className="size-4" />
+            </button>
+          ))}
         {value && (
           <button type="button" className="btn-ghost p-2" onClick={() => onChange(null)} aria-label="Revenir à l'icône automatique">
             <Trash2 className="size-4" />

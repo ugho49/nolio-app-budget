@@ -1,5 +1,6 @@
 export const ACCOUNT_KINDS = [
   "checking",
+  "joint",
   "savings",
   "life_insurance",
   "pea",
@@ -13,6 +14,7 @@ export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 
 export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
   checking: "Compte courant",
+  joint: "Compte joint / commun",
   savings: "Épargne (livret)",
   life_insurance: "Assurance vie",
   pea: "PEA",
@@ -39,6 +41,7 @@ export const GROUP_ORDER: AssetGroup[] = ["cash", "savings", "investments", "rea
 export function groupOf(kind: AccountKind): AssetGroup {
   switch (kind) {
     case "checking":
+    case "joint":
       return "cash";
     case "savings":
       return "savings";

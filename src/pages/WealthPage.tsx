@@ -129,7 +129,7 @@ export function WealthPage() {
               {groups.get(g)!.map((a) => (
                 <li key={a.id}>
                   <button className="flex w-full items-center gap-3 px-5 py-3 text-left" onClick={() => setEditing(a)}>
-                    <AccountIcon institution={a.institution} kind={a.kind} iconId={a.iconId} />
+                    <AccountIcon institution={a.institution} kind={a.kind} iconId={a.institutionIconId} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.name}</span>
                       <span className="text-xs text-ink-muted">

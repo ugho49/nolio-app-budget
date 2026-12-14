@@ -255,7 +255,7 @@ function AccountBlock({
     <section className="card overflow-hidden">
       <div className="flex items-end justify-between gap-3 px-5 pt-4 pb-3">
         <div className="flex min-w-0 items-center gap-3">
-          <AccountIcon institution={account.institution} kind={account.kind} iconId={account.iconId} />
+          <AccountIcon institution={account.institution} kind={account.kind} iconId={account.institutionIconId} />
           <div className="min-w-0">
             <div className="truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
             <h3 className="truncate font-semibold">{account.name}</h3>
@@ -299,7 +299,7 @@ function AccountBlock({
                   {isDone && <Check className="size-4" strokeWidth={3} />}
                 </button>
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onEdit(e)}>
-                  <DebitIcon label={e.label} category={e.category} iconId={e.iconId} className={isDone ? "opacity-50" : ""} />
+                  <DebitIcon label={e.label} category={e.category} iconId={e.iconId} brandIcon={e.brandIcon} className={isDone ? "opacity-50" : ""} />
                   <span className={`min-w-0 flex-1 ${isDone ? "text-ink-muted line-through decoration-ink/30" : ""}`}>
                     <span className="block truncate font-medium">{e.label}</span>
                     {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
@@ -347,7 +347,7 @@ function ReorderAccounts({
       <ul className="space-y-2">
         {order.map((a, i) => (
           <li key={a.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
-            <AccountIcon institution={a.institution} kind={a.kind} iconId={a.iconId} />
+            <AccountIcon institution={a.institution} kind={a.kind} iconId={a.institutionIconId} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{a.institution}</span>
               <span className="block truncate font-medium">{a.name}</span>

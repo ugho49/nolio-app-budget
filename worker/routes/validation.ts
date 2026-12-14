@@ -29,6 +29,8 @@ const debitFields = z.object({
   amountCents: z.number().int(),
   category: z.enum(CATEGORIES),
   iconId: z.string().uuid().nullable().optional(),
+  /** false = ne pas afficher le logo deviné à partir du libellé. */
+  brandIcon: z.boolean().optional(),
 });
 
 export const accountInput = z.object({
@@ -38,10 +40,16 @@ export const accountInput = z.object({
   balanceCents: z.number().int().optional(),
   trackDebits: z.boolean().optional(),
   color: z.string().max(20).nullable().optional(),
-  iconId: z.string().uuid().nullable().optional(),
   position: z.number().int().optional(),
 });
 export const accountPatch = accountInput.omit({ balanceCents: true }).partial();
+export const institutionPatch = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    iconId: z.string().uuid().nullable(),
+  })
+  .partial();
+
 /** Nouvel ordre d'affichage : ids des comptes, du premier au dernier. */
 export const accountOrder = z.object({ ids: z.array(z.string().uuid()).min(1).max(200) });
 

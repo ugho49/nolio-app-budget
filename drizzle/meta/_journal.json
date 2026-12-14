@@ -29,6 +29,20 @@
       "when": 1797245895169,
       "tag": "0003_detail_prelevements",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797255765343,
+      "tag": "0004_logo_devine_desactivable",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797256299747,
+      "tag": "0005_etablissements",
+      "breakpoints": true
     }
   ]
 }

@@ -98,7 +98,7 @@ export function AccountDetailPage() {
       <section className="card p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <AccountIcon institution={account.institution} kind={account.kind} iconId={account.iconId} />
+            <AccountIcon institution={account.institution} kind={account.kind} iconId={account.institutionIconId} />
             <div className="min-w-0">
               <div className="truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
               <h1 className="truncate text-xl font-semibold">{account.name}</h1>
@@ -156,7 +156,7 @@ export function AccountDetailPage() {
                       <span className="w-7 text-center text-sm font-semibold text-ink-muted tabular">
                         {d.lastDay ? "fin" : (d.dayOfMonth ?? "–")}
                       </span>
-                      <DebitIcon label={d.label} category={d.category} iconId={d.iconId} />
+                      <DebitIcon label={d.label} category={d.category} iconId={d.iconId} brandIcon={d.brandIcon} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{d.label}</span>
                         {d.note && <span className="block truncate text-sm text-ink-muted">{d.note}</span>}
@@ -209,7 +209,7 @@ export function AccountDetailPage() {
                   return (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
                       <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingEntry(e)}>
-                        <DebitIcon label={e.label} category={e.category} iconId={e.iconId} />
+                        <DebitIcon label={e.label} category={e.category} iconId={e.iconId} brandIcon={e.brandIcon} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{e.label}</span>
                           {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
