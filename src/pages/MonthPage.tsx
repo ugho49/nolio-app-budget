@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import { createDebit, entryToForm, scheduleText, updateEntry as patchEntry } from "../lib/debits";
 import { useInvalidateAll, useMonth, useToggleEntry } from "../lib/queries";
@@ -250,8 +250,46 @@ function AccountBlock({
 }) {
   const toggle = useToggleEntry(month);
   const pending = account.entries.filter((e) => !e.doneAt);
+  const done = account.entries.filter((e) => e.doneAt);
   const remaining = sum(pending);
+  // Les lignes passées sont repliées sous les lignes à venir : on voit d'abord ce qui reste à prélever.
+  const [showDone, setShowDone] = useState(false);
   const today = isCurrent ? todayDay() : month < currentMonth() ? 99 : 0;
+  const renderRow = (e: MonthEntry) => {
+    const isDone = !!e.doneAt;
+    const day = effectiveDay(e, month);
+    const late = !isDone && day !== null && day < today;
+    return (
+      <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
+        <button
+          onClick={() => toggle.mutate({ id: e.id, done: !isDone })}
+          aria-label={isDone ? "Marquer comme à venir" : "Marquer comme passé"}
+          className={`grid size-7 shrink-0 place-items-center rounded-full border-2 transition ${
+            isDone ? "border-mint bg-mint text-white" : late ? "border-gold" : "border-line"
+          }`}
+        >
+          {isDone && <Check className="size-4" strokeWidth={3} />}
+        </button>
+        <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onEdit(e)}>
+          <CategoryIcon category={e.category} className={isDone ? "opacity-50" : ""} />
+          <span className={`min-w-0 flex-1 ${isDone ? "text-ink-muted line-through decoration-ink/30" : ""}`}>
+            <span className="line-clamp-2 font-medium break-words">{e.label}</span>
+            {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+              <span>{scheduleText(month, day, isDone, { withYear: false })}</span>
+              {e.kind === "one_off" && <span className="rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
+              {e.amountCents === null && <span className="rounded-full bg-cream px-2 py-0.5">montant inconnu</span>}
+              {isTransfer(e.category) && (
+                <span className="rounded-full bg-mint-50 px-2 py-0.5 text-forest">virement interne</span>
+              )}
+              {late && <span className="text-[#a87a2c]">pas encore passé</span>}
+            </span>
+          </span>
+          <Money cents={e.amountCents} className={`font-semibold ${isDone ? "text-ink-muted" : ""}`} />
+        </button>
+      </li>
+    );
+  };
 
   return (
     <section className="card overflow-hidden">
@@ -280,43 +318,32 @@ function AccountBlock({
           Rien de prévu. Touche + pour ajouter un prélèvement.
         </p>
       ) : (
-        <ul className="divide-y divide-line/70">
-          {account.entries.map((e) => {
-            const isDone = !!e.doneAt;
-            const day = effectiveDay(e, month);
-            const late = !isDone && day !== null && day < today;
-            return (
-              <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
-                <button
-                  onClick={() => toggle.mutate({ id: e.id, done: !isDone })}
-                  aria-label={isDone ? "Marquer comme à venir" : "Marquer comme passé"}
-                  className={`grid size-7 shrink-0 place-items-center rounded-full border-2 transition ${
-                    isDone ? "border-mint bg-mint text-white" : late ? "border-gold" : "border-line"
-                  }`}
-                >
-                  {isDone && <Check className="size-4" strokeWidth={3} />}
-                </button>
-                <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onEdit(e)}>
-                  <CategoryIcon category={e.category} className={isDone ? "opacity-50" : ""} />
-                  <span className={`min-w-0 flex-1 ${isDone ? "text-ink-muted line-through decoration-ink/30" : ""}`}>
-                    <span className="line-clamp-2 font-medium break-words">{e.label}</span>
-                    {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                      <span>{scheduleText(month, day, isDone, { withYear: false })}</span>
-                      {e.kind === "one_off" && <span className="rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
-                      {e.amountCents === null && <span className="rounded-full bg-cream px-2 py-0.5">montant inconnu</span>}
-                      {isTransfer(e.category) && (
-                        <span className="rounded-full bg-mint-50 px-2 py-0.5 text-forest">virement interne</span>
-                      )}
-                      {late && <span className="text-[#a87a2c]">pas encore passé</span>}
-                    </span>
-                  </span>
-                  <Money cents={e.amountCents} className={`font-semibold ${isDone ? "text-ink-muted" : ""}`} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {pending.length > 0 ? (
+            <ul className="divide-y divide-line/70">{pending.map(renderRow)}</ul>
+          ) : (
+            <p className="px-5 pb-3 text-sm text-ink-muted">Tout est passé pour ce mois-ci.</p>
+          )}
+          {done.length > 0 && (
+            <>
+              <button
+                className="flex w-full items-center gap-3 border-t border-line/70 bg-cream/50 px-4 py-2.5 text-left text-sm text-ink-muted"
+                onClick={() => setShowDone((v) => !v)}
+                aria-expanded={showDone}
+              >
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-mint text-white">
+                  <Check className="size-4" strokeWidth={3} />
+                </span>
+                <span className="flex-1">
+                  {done.length} déjà passé{done.length > 1 ? "s" : ""} · <Money cents={sum(done)} />
+                </span>
+                <span className="text-xs">{showDone ? "Masquer" : "Afficher"}</span>
+                <ChevronDown className={`size-4 transition ${showDone ? "rotate-180" : ""}`} />
+              </button>
+              {showDone && <ul className="divide-y divide-line/70 border-t border-line/70">{done.map(renderRow)}</ul>}
+            </>
+          )}
+        </>
       )}
     </section>
   );
