@@ -63,6 +63,9 @@ describe("categories", () => {
     expect(guessCategory("Basic Fit")).toBe("sport");
     expect(guessCategory("Club de padel")).toBe("sport");
     expect(guessCategory("Prêt immo")).toBe("logement");
+    expect(guessCategory("Charges copro")).toBe("charges");
+    expect(guessCategory("Syndic Foncia")).toBe("charges");
+    expect(guessCategory("Loyer")).toBe("logement");
     expect(guessCategory("Prêt auto")).toBe("credit");
     expect(guessCategory("Chat GPT")).toBe("abonnements");
     expect(guessCategory("Croquettes chat")).toBe("animaux");

@@ -2,6 +2,7 @@ import { findBrand, normalizeForMatch } from "./brands";
 
 export const CATEGORIES = [
   "logement",
+  "charges",
   "alimentation",
   "restaurants",
   "transport",
@@ -32,6 +33,7 @@ export type Category = (typeof CATEGORIES)[number];
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   logement: "Logement",
+  charges: "Charges",
   alimentation: "Courses",
   restaurants: "Restaurants",
   transport: "Transport",
@@ -61,7 +63,8 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 /** L'ordre compte : la première catégorie dont le motif correspond gagne. */
 const KEYWORDS: [Category, RegExp][] = [
   ["virement", /\b(virement|vir|transferts?|transfer)\b/i],
-  ["logement", /\b(loyer|cr[eé]dit immo|pr[eê]t immo|syndic|copro|immo)\b/i],
+  ["charges", /\b(charges?|syndic|copro|copropri[eé]t[eé]|foncia|nexity|citya|ordures|teom)\b/i],
+  ["logement", /\b(loyer|cr[eé]dit immo|pr[eê]t immo|immo)\b/i],
   ["credit", /\b(pr[eê]t|cr[eé]dit(?! (mutuel|agricole|du nord|lyonnais|coop[eé]ratif))|emprunt|cofidis|cetelem|sofinco|leasing|loa|lld)\b/i],
   ["telephonie", /\b(orange|free|sfr|bouygues|sosh|red|box|forfait|mobile|internet|fibre)\b/i],
   ["abonnements", /\b(netflix|spotify|disney|deezer|canal|youtube|icloud|google one|prime|apple|chat ?gpt|claude|abonnement|abo)\b/i],
