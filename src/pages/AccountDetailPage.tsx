@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ClipboardPaste, Pencil, Plus } from "lucide-react";
+import { ChevronLeft, ClipboardPaste, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { createDebit, entryToForm, scheduleText, updateEntry } from "../lib/debits";
 import { qk, useAccounts, useBalanceHistory, useInvalidateAll, useLoan, usePortfolio, useRecurring, useUpcoming } from "../lib/queries";
-import { ACCOUNT_KIND_LABELS, type AccountKind } from "../../shared/accounts";
+import { ACCOUNT_KIND_LABELS, canTrackDebits, type AccountKind } from "../../shared/accounts";
 import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
 import { currentMonth, effectiveDay, INTERVAL_LABELS, monthLabel, monthShortLabel, nextOccurrence } from "../../shared/month";
@@ -37,7 +37,16 @@ export function AccountDetailPage() {
   const history = useBalanceHistory(id);
   const invalidate = useInvalidateAll();
   const [sheet, setSheet] = useState<
-    "edit" | "balance" | "loan" | "portfolio" | "add-position" | "add-recurring" | "add-one-off" | "import" | null
+    | "edit"
+    | "balance"
+    | "loan"
+    | "portfolio"
+    | "add-position"
+    | "add-recurring"
+    | "add-one-off"
+    | "import"
+    | "delete-debits"
+    | null
   >(null);
   const [openLine, setOpenLine] = useState<{ line: PositionLine; color: string; editing: boolean } | null>(null);
   const qc = useQueryClient();
@@ -64,6 +73,10 @@ export function AccountDetailPage() {
       invalidate();
       navigate("/comptes");
     },
+  });
+  const deleteAllDebits = useMutation({
+    mutationFn: () => api(`/accounts/${id}/debits`, { method: "DELETE" }),
+    onSuccess: done,
   });
   const saveBalance = useMutation({
     mutationFn: (cents: number) => api(`/accounts/${id}/balance`, { method: "PUT", json: { balanceCents: cents } }),
@@ -146,6 +159,8 @@ export function AccountDetailPage() {
   // Équivalent mensuel : un prélèvement trimestriel compte pour un tiers.
   const monthlyTotal = debits.filter((d) => d.active).reduce((s, d) => s + (d.amountCents ?? 0) / d.intervalMonths, 0);
   const hasNonMonthly = debits.some((d) => d.active && d.intervalMonths > 1);
+  const canTrack = canTrackDebits(account.kind as AccountKind);
+  const keptCount = debits.length + oneOffs.length;
 
   return (
     <div className="space-y-4 pt-2">
@@ -220,7 +235,7 @@ export function AccountDetailPage() {
       )}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {isPortfolio && !account.trackDebits ? null : account.trackDebits ? (
+        {account.trackDebits ? (
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between px-5 pt-4 pb-2">
               <div>
@@ -277,14 +292,38 @@ export function AccountDetailPage() {
               </ul>
             )}
           </section>
-        ) : (
+        ) : keptCount > 0 ? (
+          <section className="card p-5 text-sm">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <EyeOff className="size-4 text-ink-muted" /> Suivi désactivé
+            </h2>
+            <p className="mt-1 text-ink-muted">
+              {keptLabel(debits.length, oneOffs.length)} conservé{keptCount > 1 ? "s" : ""}, mais masqué
+              {keptCount > 1 ? "s" : ""} de la liste du mois.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {canTrack && (
+                <button
+                  className="btn-soft"
+                  disabled={updateAccount.isPending}
+                  onClick={() => updateAccount.mutate({ trackDebits: true })}
+                >
+                  Réactiver le suivi
+                </button>
+              )}
+              <button className="btn gap-1.5 bg-white text-danger" onClick={() => setSheet("delete-debits")}>
+                <Trash2 className="size-4" /> Supprimer les prélèvements
+              </button>
+            </div>
+          </section>
+        ) : canTrack ? (
           <section className="card p-5 text-sm">
             <p className="text-ink-muted">Le suivi mensuel des prélèvements n'est pas activé pour ce compte.</p>
             <button className="btn-soft mt-3" onClick={() => updateAccount.mutate({ trackDebits: true })}>
               Activer le suivi
             </button>
           </section>
-        )}
+        ) : null}
 
         {account.trackDebits && (
           <section className="card overflow-hidden">
@@ -327,6 +366,26 @@ export function AccountDetailPage() {
           </section>
         )}
       </div>
+
+      {account.trackDebits && (
+        <button
+          className="btn-ghost mx-auto flex gap-1.5 text-sm text-ink-muted"
+          disabled={updateAccount.isPending}
+          onClick={() => updateAccount.mutate({ trackDebits: false })}
+        >
+          <EyeOff className="size-4" /> Désactiver le suivi des prélèvements
+        </button>
+      )}
+
+      <Sheet open={sheet === "delete-debits"} onClose={close} title="Supprimer les prélèvements ?">
+        <DeleteDebitsConfirm
+          accountName={account.name}
+          what={keptLabel(debits.length, oneOffs.length)}
+          pending={deleteAllDebits.isPending}
+          onCancel={close}
+          onConfirm={() => deleteAllDebits.mutate()}
+        />
+      </Sheet>
 
       <Sheet open={sheet === "edit"} onClose={close} title="Modifier le compte">
         <AccountForm
@@ -436,6 +495,68 @@ export function AccountDetailPage() {
       <Sheet open={sheet === "import"} onClose={close} title="Importer depuis Google Keep">
         <KeepImport accountId={id} onDone={done} />
       </Sheet>
+    </div>
+  );
+}
+
+/** « 3 récurrents et 1 unique », pour parler des prélèvements conservés d'un compte non suivi. */
+function keptLabel(recurringCount: number, oneOffCount: number): string {
+  const parts = [
+    recurringCount > 0 && `${recurringCount} récurrent${recurringCount > 1 ? "s" : ""}`,
+    oneOffCount > 0 && `${oneOffCount} unique${oneOffCount > 1 ? "s" : ""} à venir`,
+  ].filter(Boolean);
+  return parts.join(" et ");
+}
+
+/**
+ * Confirmation de la suppression de tous les prélèvements : bouton désactivé tant que la case
+ * n'est pas cochée, pour qu'un clic égaré ne suffise pas.
+ */
+function DeleteDebitsConfirm({
+  accountName,
+  what,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  accountName: string;
+  what: string;
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const [sure, setSure] = useState(false);
+  return (
+    <div className="space-y-4">
+      <p>
+        Les prélèvements de <span className="font-semibold">{accountName}</span> ({what}) seront supprimés, ainsi que
+        leurs lignes dans les mois passés.
+      </p>
+      <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
+        Cette action est définitive : ils ne pourront pas être récupérés.
+      </p>
+      <label className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3">
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-danger"
+          checked={sure}
+          onChange={(e) => setSure(e.target.checked)}
+        />
+        <span>Je veux supprimer définitivement ces prélèvements</span>
+      </label>
+      <div className="flex gap-3 pt-1">
+        <button type="button" className="btn flex-1 bg-white" onClick={onCancel}>
+          Annuler
+        </button>
+        <button
+          type="button"
+          className="btn flex-1 bg-danger text-white disabled:opacity-40"
+          disabled={!sure || pending}
+          onClick={onConfirm}
+        >
+          Supprimer
+        </button>
+      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { createDb, schema } from "../../worker/db/client";
 import { createRepositories, usersRepository, type Repositories } from "../../worker/repositories";
 import { loadMonth } from "../../worker/services/months.service";
 import { createRecurring, updateRecurring } from "../../worker/services/recurring.service";
-import { createAccount, updateAccount } from "../../worker/services/accounts.service";
+import { createAccount, deleteAllDebits, updateAccount } from "../../worker/services/accounts.service";
 import { refreshLoanBalances, saveLoanTerms } from "../../worker/services/loans.service";
 import { remainingAfter } from "../../shared/loans";
 import { addPosition, getPortfolio, refreshQuotes, savePortfolioSettings, updatePosition } from "../../worker/services/portfolio.service";
@@ -99,6 +99,45 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     // Et Alice voit toujours tout, intact.
     expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.name).toBe("Courant");
     expect((await alice.entries.listForMonth(thisMonth)).map((e) => e.id)).toContain(entry!.id);
+  });
+
+  it("stops tracking without losing debits, refuses tracking on loans, and deletes all debits only once untracked", async () => {
+    const dave = await newUser("dave");
+    const account = await newAccount(dave);
+    const template = await createRecurring(
+      dave,
+      account.id,
+      { label: "Loyer", dayOfMonth: 5, amountCents: 85000, category: "logement", startMonth: thisMonth },
+      TZ,
+    );
+    await dave.entries.createOneOff({ accountId: account.id, month: thisMonth, label: "Impôts", dayOfMonth: 15, amountCents: 1000, category: "impots" });
+    expect((await loadMonth(dave, thisMonth, TZ)).entries.filter((e) => e.accountId === account.id)).toHaveLength(2);
+
+    // Suivi actif : la suppression en bloc est refusée.
+    expect(await deleteAllDebits(dave, account.id)).toBe("tracked");
+
+    // Désactivé : le compte sort du mois, ses prélèvements restent.
+    await updateAccount(dave, account.id, { trackDebits: false });
+    expect((await loadMonth(dave, thisMonth, TZ)).accounts.map((a) => a.id)).not.toContain(account.id);
+    expect(await dave.recurring.listForAccount(account.id)).toHaveLength(1);
+    expect(await dave.entries.listUpcomingOneOffs(account.id, thisMonth)).toHaveLength(1);
+
+    // Un autre utilisateur ne peut rien supprimer.
+    expect(await deleteAllDebits(bob, account.id)).toBeNull();
+    expect(await bob.recurring.deleteForAccount(account.id)).toBe(0);
+    expect(await bob.entries.deleteForAccount(account.id)).toBe(0);
+    expect(await dave.recurring.get(template!.id)).not.toBeNull();
+
+    expect(await deleteAllDebits(dave, account.id)).toEqual({ recurring: 1, entries: 2 });
+    expect(await dave.recurring.listForAccount(account.id)).toEqual([]);
+    expect(await dave.entries.listUpcomingOneOffs(account.id, thisMonth)).toEqual([]);
+
+    // Pas de suivi pour un prêt, ni à la création ni en le passant en prêt.
+    const loan = await createAccount(dave, { name: "Prêt", institution: "Banque", kind: "loan", trackDebits: true }, "2026-12-01");
+    expect(loan!.trackDebits).toBe(false);
+    expect((await updateAccount(dave, loan!.id, { trackDebits: true }))!.trackDebits).toBe(false);
+    const other = await newAccount(dave);
+    expect((await updateAccount(dave, other.id, { kind: "per" }))!.trackDebits).toBe(false);
   });
 
   it("keeps one balance per day in an account's history, oldest first, and hides it once archived", async () => {
