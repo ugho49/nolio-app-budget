@@ -17,6 +17,7 @@ jobs:
     environment: production
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
       - uses: actions/checkout@v5
@@ -28,6 +29,7 @@ jobs:
         run: |
           missing=""
           [ -z "$CLOUDFLARE_API_TOKEN" ] && missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
           [ -z "$DATABASE_URL" ] && missing="$missing DATABASE_URL"
           if grep -q '"id": "00000000000000000000000000000000"' wrangler.jsonc; then
             missing="$missing hyperdrive.id(wrangler.jsonc)"

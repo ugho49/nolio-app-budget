@@ -59,8 +59,9 @@ Tout tient dans les offres gratuites : Cloudflare Workers + Hyperdrive, Neon, Go
    bunx wrangler secret put ALLOWED_EMAILS   # ton.email@gmail.com — sinon n'importe quel compte Google peut s'inscrire
    ```
    Les secrets sont pris en compte immédiatement, sans redéployer.
-7. **Déploiement auto** : dans GitHub → *Settings → Secrets and variables → Actions*, ajouter (l'Account ID Cloudflare est déjà dans `wrangler.jsonc`, ce n'est pas un secret) :
+7. **Déploiement auto** : dans GitHub → *Settings → Secrets and variables → Actions*, ajouter :
    - `CLOUDFLARE_API_TOKEN` : [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) → *Create Token* → modèle *Edit Cloudflare Workers* ;
+   - `CLOUDFLARE_ACCOUNT_ID` : visible dans le dashboard Cloudflare (*Workers & Pages*, colonne de droite) ;
    - `DATABASE_URL` : la connection string Neon (sert aux migrations).
 
    Ensuite, chaque push sur `main` dont la CI est verte migre la base puis déploie. Tant qu'un secret ou l'id Hyperdrive manque, le workflow se contente de passer. Lancement manuel possible depuis *Actions → Deploy → Run workflow*.
