@@ -4,6 +4,7 @@ import { parseKeepNote } from "../shared/keep-import";
 import { currentMonth, daysInMonth, effectiveDay, fullDateLabel, monthsBetween, nextOccurrence, occursIn, shiftMonth } from "../shared/month";
 import { guessCategory } from "../shared/categories";
 import { netWorthHistory } from "../shared/networth";
+import { groupOf } from "../shared/accounts";
 
 describe("money", () => {
   it.each([
@@ -146,4 +147,8 @@ describe("recurrence", () => {
 describe("full date label", () => {
   it("names the weekday and month", () => expect(fullDateLabel("2026-12", 21, "2026-12")).toBe("lundi 21 décembre"));
   it("adds the year when it differs", () => expect(fullDateLabel("2027-01", 4, "2026-12")).toBe("lundi 4 janvier 2027"));
+});
+
+describe("account kinds", () => {
+  it("counts a joint account as cash", () => expect(groupOf("joint")).toBe("cash"));
 });

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Building2, ChartLine, Coins, Home, ImagePlus, Landmark, PiggyBank, Trash2, Undo2, Wallet, X } from "lucide-react";
+import { Building2, ChartLine, Coins, Home, ImagePlus, Landmark, PiggyBank, Trash2, Undo2, Users, Wallet, X } from "lucide-react";
 import {
   siApple,
   siApplemusic,
@@ -135,6 +135,7 @@ export function DebitIcon({
 
 const KIND_ICONS: Partial<Record<AccountKind, typeof Wallet>> = {
   checking: Wallet,
+  joint: Users,
   savings: PiggyBank,
   life_insurance: Landmark,
   pea: ChartLine,

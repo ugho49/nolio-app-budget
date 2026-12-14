@@ -387,7 +387,7 @@ export function AccountForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [kind, setKind] = useState<AccountKind>((initial?.kind as AccountKind) ?? "checking");
   const [balance, setBalance] = useState("");
-  const [trackDebits, setTrackDebits] = useState(initial?.trackDebits ?? kind === "checking");
+  const [trackDebits, setTrackDebits] = useState(initial?.trackDebits ?? (kind === "checking" || kind === "joint"));
   const [iconId, setIconId] = useState<string | null>(initial?.iconId ?? null);
   const isNew = !initial?.id;
   const balanceCents = balance ? parseAmountToCents(balance) : undefined;
@@ -463,7 +463,7 @@ export function AccountForm({
               key={k}
               onClick={() => {
                 setKind(k);
-                if (isNew) setTrackDebits(k === "checking");
+                if (isNew) setTrackDebits(k === "checking" || k === "joint");
               }}
               className={`rounded-full border px-3 py-1.5 text-sm ${
                 kind === k ? "border-forest bg-forest text-cream" : "border-line bg-white text-ink-muted"
