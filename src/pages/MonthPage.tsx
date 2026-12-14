@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, Plus
 import { api } from "../lib/api";
 import { createDebit, entryToForm, scheduleText, updateEntry as patchEntry } from "../lib/debits";
 import { useInvalidateAll, useMonth, useToggleEntry } from "../lib/queries";
+import { isTransfer } from "../../shared/categories";
 import { currentMonth, effectiveDay, monthLabel, shiftMonth, todayDay } from "../../shared/month";
 import type { MonthEntry, MonthView } from "../../shared/types";
 import { AccountIcon, DebitIcon } from "../components/BrandIcon";
@@ -30,8 +31,11 @@ export function MonthPage() {
   const invalidate = useInvalidateAll();
 
   const all = data?.accounts.flatMap((a) => a.entries) ?? [];
-  const total = sum(all);
-  const done = sum(all.filter((e) => e.doneAt));
+  // Un virement vers un autre de ses comptes n'est pas une dépense : il reste hors du total du mois.
+  const spending = all.filter((e) => !isTransfer(e.category));
+  const transfers = all.filter((e) => isTransfer(e.category));
+  const total = sum(spending);
+  const done = sum(spending.filter((e) => e.doneAt));
   const remaining = total - done;
   const ratio = total > 0 ? done / total : 0;
 
@@ -105,6 +109,11 @@ export function MonthPage() {
               <div className="mt-1 text-sm text-ink-muted">
                 sur <Money cents={total} /> ce mois-ci
               </div>
+              {transfers.length > 0 && (
+                <div className="mt-1 text-xs text-ink-muted">
+                  hors <Money cents={sum(transfers)} /> de virements entre tes comptes
+                </div>
+              )}
             </div>
             {total > 0 && remaining === 0 && <Mascot mood="happy" className="h-20" />}
           </section>
@@ -297,6 +306,9 @@ function AccountBlock({
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
                       <span className="whitespace-nowrap">{scheduleText(month, day, isDone)}</span>
                       {e.kind === "one_off" && <span className="rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
+                      {isTransfer(e.category) && (
+                        <span className="rounded-full bg-mint-50 px-2 py-0.5 text-forest">virement interne</span>
+                      )}
                       {late && <span className="text-[#a87a2c]">pas encore passé</span>}
                     </span>
                   </span>

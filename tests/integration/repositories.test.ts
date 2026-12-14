@@ -173,4 +173,23 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     );
     expect((await repos.entries.listUpcomingOneOffs(account.id, thisMonth)).map((e) => e.id)).toEqual([undated!.id]);
   });
+
+  it("recategorizes already-checked lines of the month when a template becomes a transfer", async () => {
+    const repos = await newUser("transfer");
+    const account = await newAccount(repos);
+    const template = await createRecurring(
+      repos,
+      account.id,
+      { label: "Revolut", dayOfMonth: 1, amountCents: 90000, category: "autre", startMonth: thisMonth },
+      TZ,
+    );
+    const { entries } = await loadMonth(repos, thisMonth, TZ);
+    const line = entries.find((e) => e.recurringId === template!.id)!;
+    await repos.entries.update(line.id, { done: true });
+
+    await updateRecurring(repos, template!.id, { category: "virement" }, TZ);
+    const after = (await repos.entries.listForMonth(thisMonth)).find((e) => e.id === line.id)!;
+    expect(after).toMatchObject({ category: "virement", amountCents: 90000 });
+    expect(after.doneAt).not.toBeNull();
+  });
 });

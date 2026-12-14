@@ -68,6 +68,13 @@ describe("categories", () => {
     expect(guessCategory("Croquettes chat")).toBe("animaux");
     expect(guessCategory("Crèche")).toBe("enfants");
     expect(guessCategory("Deliveroo")).toBe("restaurants");
+    expect(guessCategory("Carte Gold")).toBe("frais_bancaires");
+    expect(guessCategory("Cotisation carte Gold")).toBe("frais_bancaires");
+    expect(guessCategory("Virement compte commun")).toBe("virement");
+    expect(guessCategory("Revolut")).toBe("virement");
+    expect(guessCategory("Crédit Mutuel")).toBe("virement");
+    expect(guessCategory("PayPal")).toBe("autre");
+    expect(guessCategory("Epargne Lucas")).toBe("epargne");
   });
 });
 

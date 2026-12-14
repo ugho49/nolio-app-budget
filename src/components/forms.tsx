@@ -1,5 +1,5 @@
 import { useState, type FocusEvent, type ReactNode } from "react";
-import { CATEGORIES, CATEGORY_LABELS, guessCategory, type Category } from "../../shared/categories";
+import { CATEGORIES, CATEGORY_LABELS, guessCategory, isTransfer, type Category } from "../../shared/categories";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
 import { parseAmountToCents } from "../../shared/money";
 import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
@@ -322,6 +322,11 @@ export function DebitForm({
           ))}
         </div>
       </div>
+      {isTransfer(category) && (
+        <p className="-mt-2 text-xs text-ink-muted">
+          L'argent reste à toi : ce virement ne compte pas dans le total du mois.
+        </p>
+      )}
       <IconField
         value={iconId}
         onChange={setIconId}

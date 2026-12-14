@@ -157,6 +157,13 @@ export function monthEntriesRepository(db: Db, userId: string) {
       if (Object.keys(fields).length === 0) return;
       await db.update(t).set(fields).where(pendingOf(recurringId, fromMonth));
     },
+    /** Change la catégorie des lignes d'un modèle à partir d'un mois, y compris celles déjà passées. */
+    async recategorizeOfTemplate(recurringId: string, fromMonth: string, category: Category) {
+      await db
+        .update(t)
+        .set({ category })
+        .where(and(eq(t.userId, userId), eq(t.recurringId, recurringId), gte(t.month, fromMonth)));
+    },
     async deletePendingOfTemplate(recurringId: string, fromMonth: string) {
       await db.delete(t).where(pendingOf(recurringId, fromMonth));
     },
