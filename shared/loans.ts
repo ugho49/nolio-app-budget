@@ -56,6 +56,10 @@ export const MAX_LOAN_STEPS = 24;
 /** Nombre d'échéances couvertes par les paliers à mensualité fixée. */
 export const stepsMonths = (steps: LoanStep[]) => steps.reduce((n, s) => n + s.months, 0);
 
+/** Nombre de paliers du prêt : ceux saisis, plus le dernier s'il est calculé (paliers plus courts que le prêt). */
+export const loanStepCount = (t: Pick<LoanTerms, "steps" | "durationMonths">) =>
+  t.steps.length + (stepsMonths(t.steps) < t.durationMonths ? 1 : 0);
+
 /**
  * Tableau d'amortissement, calculé comme les banques : chaque mois, intérêts = capital dû × taux / 12 arrondi
  * au centime, le reste de la mensualité rembourse du capital, et la dernière échéance solde le capital restant

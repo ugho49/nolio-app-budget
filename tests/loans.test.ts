@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loanInput } from "../worker/routes/validation";
 import {
   MAX_LOAN_STEPS,
+  loanStepCount,
   amortizationSchedule,
   levelPaymentCents,
   loanSummary,
@@ -146,5 +147,13 @@ describe("prêts", () => {
     expect(loanInput.safeParse(full).success).toBe(true);
     expect(amortizationSchedule(full)).toEqual(amortizationSchedule(lisse));
     expect(loanInput.safeParse({ ...full, steps: [...full.steps, { months: 1, paymentCents: 908_00 }] }).success).toBe(false);
+  });
+
+  it("counts the steps shown on the loan card, the computed last one included", () => {
+    expect(loanStepCount(immo)).toBe(1);
+    // Un palier saisi, le second calculé.
+    expect(loanStepCount(lisse)).toBe(2);
+    // Les deux paliers saisis : pas de troisième.
+    expect(loanStepCount({ ...lisse, steps: [...lisse.steps, { months: 120, paymentCents: 908_00 }] })).toBe(2);
   });
 });

@@ -9,7 +9,7 @@ import { ACCOUNT_KIND_LABELS, canTrackDebits, type AccountKind } from "../../sha
 import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
 import { currentMonth, effectiveDay, INTERVAL_LABELS, monthLabel, monthShortLabel, nextOccurrence } from "../../shared/month";
-import { loanSummary, type LoanTerms } from "../../shared/loans";
+import { loanStepCount, loanSummary, type LoanTerms } from "../../shared/loans";
 import type { MonthEntry, RecurringDebit } from "../../shared/types";
 import {
   hasPortfolio,
@@ -588,7 +588,7 @@ function LoanCard({ terms, onEdit }: { terms: LoanTerms | null; onEdit: () => vo
             {formatCents(terms.principalCents, { round: true })} à{" "}
             {(terms.annualRateMilli / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} % sur{" "}
             {terms.durationMonths % 12 === 0 ? `${terms.durationMonths / 12} ans` : `${terms.durationMonths} mois`}
-            {terms.steps.length > 0 && `, ${terms.steps.length + 1} paliers`}
+            {loanStepCount(terms) > 1 && `, ${loanStepCount(terms)} paliers`}
           </p>
         </div>
         <button className="btn-ghost p-2" onClick={onEdit} aria-label="Modifier le prêt">
