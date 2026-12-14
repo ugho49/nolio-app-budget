@@ -165,6 +165,16 @@ export function AccountIcon({
   return iconId ? <UploadedTile id={iconId} fallback={fallback} className={className} /> : fallback;
 }
 
+/** Petite icône du type de compte (courant, livret…), quand le logo de la banque est déjà affiché à côté. */
+export function AccountKindIcon({ kind, className = "" }: { kind: AccountKind | string; className?: string }) {
+  const Generic = KIND_ICONS[kind as AccountKind] ?? Building2;
+  return (
+    <span className={`grid size-9 shrink-0 place-items-center rounded-xl bg-mint-50 text-forest ${className}`}>
+      <Generic className="size-[18px]" strokeWidth={2} />
+    </span>
+  );
+}
+
 /**
  * Champ « Icône » des formulaires : aperçu de l'icône actuelle (perso ou devinée),
  * bouton pour envoyer une image et pour revenir à l'icône automatique.

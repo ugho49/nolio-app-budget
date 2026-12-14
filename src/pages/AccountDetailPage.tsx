@@ -120,112 +120,114 @@ export function AccountDetailPage() {
         </button>
       </section>
 
-      {account.trackDebits ? (
-        <section className="card overflow-hidden">
-          <div className="flex items-center justify-between px-5 pt-4 pb-2">
-            <div>
-              <h2 className="font-semibold">Récurrents</h2>
-              <p className="text-sm text-ink-muted">
-                {hasNonMonthly ? "≈ " : ""}
-                {formatCents(Math.round(monthlyTotal))} / mois · {debits.filter((d) => d.active).length} lignes
-              </p>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        {account.trackDebits ? (
+          <section className="card overflow-hidden">
+            <div className="flex items-center justify-between px-5 pt-4 pb-2">
+              <div>
+                <h2 className="font-semibold">Récurrents</h2>
+                <p className="text-sm text-ink-muted">
+                  {hasNonMonthly ? "≈ " : ""}
+                  {formatCents(Math.round(monthlyTotal))} / mois · {debits.filter((d) => d.active).length} lignes
+                </p>
+              </div>
+              <div className="flex gap-1">
+                <button className="btn-ghost p-2" onClick={() => setSheet("import")} aria-label="Importer depuis Keep">
+                  <ClipboardPaste className="size-5" />
+                </button>
+                <button className="btn-soft gap-1 px-3 py-2 text-sm" onClick={() => setSheet("add-recurring")}>
+                  <Plus className="size-4" /> Récurrent
+                </button>
+              </div>
             </div>
-            <div className="flex gap-1">
-              <button className="btn-ghost p-2" onClick={() => setSheet("import")} aria-label="Importer depuis Keep">
-                <ClipboardPaste className="size-5" />
-              </button>
-              <button className="btn-soft gap-1 px-3 py-2 text-sm" onClick={() => setSheet("add-recurring")}>
-                <Plus className="size-4" /> Récurrent
-              </button>
-            </div>
-          </div>
-          {debits.length === 0 ? (
-            <div className="px-5 pb-5 text-sm text-ink-muted">
-              Aucun prélèvement. Ajoute-les un par un ou{" "}
-              <button className="font-medium text-forest underline" onClick={() => setSheet("import")}>
-                colle ta note Google Keep
-              </button>
-              .
-            </div>
-          ) : (
-            <ul className="divide-y divide-line/70">
-              {debits.map((d) => (
-                <li key={d.id} className={`flex items-center gap-3 px-4 py-2.5 ${d.active ? "" : "opacity-50"}`}>
-                  <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingDebit(d)}>
-                    <span className="w-7 text-center text-sm font-semibold text-ink-muted tabular">
-                      {d.lastDay ? "fin" : (d.dayOfMonth ?? "–")}
-                    </span>
-                    <DebitIcon label={d.label} category={d.category} iconId={d.iconId} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{d.label}</span>
-                      {d.note && <span className="block truncate text-sm text-ink-muted">{d.note}</span>}
-                      {(d.intervalMonths > 1 || d.startMonth > thisMonth) && (
-                        <span className="block truncate text-xs text-ink-muted">
-                          {[
-                            d.intervalMonths > 1 && INTERVAL_LABELS[d.intervalMonths]?.toLowerCase(),
-                            `prochain : ${monthShortLabel(nextOccurrence(d, thisMonth))}`,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      )}
-                    </span>
-                    <Money cents={d.amountCents} className="font-semibold" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : (
-        <section className="card p-5 text-sm">
-          <p className="text-ink-muted">Le suivi mensuel des prélèvements n'est pas activé pour ce compte.</p>
-          <button className="btn-soft mt-3" onClick={() => updateAccount.mutate({ trackDebits: true })}>
-            Activer le suivi
-          </button>
-        </section>
-      )}
-
-      {account.trackDebits && (
-        <section className="card overflow-hidden">
-          <div className="flex items-center justify-between px-5 pt-4 pb-2">
-            <div>
-              <h2 className="font-semibold">Uniques à venir</h2>
-              <p className="text-sm text-ink-muted">
-                {oneOffs.length > 0
-                  ? `${formatCents(oneOffs.reduce((s, e) => s + e.amountCents, 0))} · ${oneOffs.length} ligne${oneOffs.length > 1 ? "s" : ""}`
-                  : "Rien de prévu"}
-              </p>
-            </div>
-            <button className="btn-soft gap-1 px-3 py-2 text-sm" onClick={() => setSheet("add-one-off")}>
-              <Plus className="size-4" /> Unique
-            </button>
-          </div>
-          {oneOffs.length > 0 && (
-            <ul className="divide-y divide-line/70">
-              {oneOffs.map((e) => {
-                const dated = !!(e.dayOfMonth || e.lastDay);
-                return (
-                  <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingEntry(e)}>
-                      <DebitIcon label={e.label} category={e.category} iconId={e.iconId} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{e.label}</span>
-                        {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
-                        <span className="text-xs text-ink-muted">
-                          {dated ? scheduleText(e.month, effectiveDay(e, e.month), false) : "date inconnue"}
-                        </span>
+            {debits.length === 0 ? (
+              <div className="px-5 pb-5 text-sm text-ink-muted">
+                Aucun prélèvement. Ajoute-les un par un ou{" "}
+                <button className="font-medium text-forest underline" onClick={() => setSheet("import")}>
+                  colle ta note Google Keep
+                </button>
+                .
+              </div>
+            ) : (
+              <ul className="divide-y divide-line/70">
+                {debits.map((d) => (
+                  <li key={d.id} className={`flex items-center gap-3 px-4 py-2.5 ${d.active ? "" : "opacity-50"}`}>
+                    <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingDebit(d)}>
+                      <span className="w-7 text-center text-sm font-semibold text-ink-muted tabular">
+                        {d.lastDay ? "fin" : (d.dayOfMonth ?? "–")}
                       </span>
-                      <Money cents={e.amountCents} className="font-semibold" />
+                      <DebitIcon label={d.label} category={d.category} iconId={d.iconId} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{d.label}</span>
+                        {d.note && <span className="block truncate text-sm text-ink-muted">{d.note}</span>}
+                        {(d.intervalMonths > 1 || d.startMonth > thisMonth) && (
+                          <span className="block truncate text-xs text-ink-muted">
+                            {[
+                              d.intervalMonths > 1 && INTERVAL_LABELS[d.intervalMonths]?.toLowerCase(),
+                              `prochain : ${monthShortLabel(nextOccurrence(d, thisMonth))}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        )}
+                      </span>
+                      <Money cents={d.amountCents} className="font-semibold" />
                     </button>
                   </li>
-                );
-              })}
-            </ul>
-          )}
-          {oneOffs.length === 0 && <div className="pb-3" />}
-        </section>
-      )}
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : (
+          <section className="card p-5 text-sm">
+            <p className="text-ink-muted">Le suivi mensuel des prélèvements n'est pas activé pour ce compte.</p>
+            <button className="btn-soft mt-3" onClick={() => updateAccount.mutate({ trackDebits: true })}>
+              Activer le suivi
+            </button>
+          </section>
+        )}
+
+        {account.trackDebits && (
+          <section className="card overflow-hidden">
+            <div className="flex items-center justify-between px-5 pt-4 pb-2">
+              <div>
+                <h2 className="font-semibold">Uniques à venir</h2>
+                <p className="text-sm text-ink-muted">
+                  {oneOffs.length > 0
+                    ? `${formatCents(oneOffs.reduce((s, e) => s + e.amountCents, 0))} · ${oneOffs.length} ligne${oneOffs.length > 1 ? "s" : ""}`
+                    : "Rien de prévu"}
+                </p>
+              </div>
+              <button className="btn-soft gap-1 px-3 py-2 text-sm" onClick={() => setSheet("add-one-off")}>
+                <Plus className="size-4" /> Unique
+              </button>
+            </div>
+            {oneOffs.length > 0 && (
+              <ul className="divide-y divide-line/70">
+                {oneOffs.map((e) => {
+                  const dated = !!(e.dayOfMonth || e.lastDay);
+                  return (
+                    <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
+                      <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingEntry(e)}>
+                        <DebitIcon label={e.label} category={e.category} iconId={e.iconId} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{e.label}</span>
+                          {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
+                          <span className="text-xs text-ink-muted">
+                            {dated ? scheduleText(e.month, effectiveDay(e, e.month), false) : "date inconnue"}
+                          </span>
+                        </span>
+                        <Money cents={e.amountCents} className="font-semibold" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {oneOffs.length === 0 && <div className="pb-3" />}
+          </section>
+        )}
+      </div>
 
       <Sheet open={sheet === "edit"} onClose={close} title="Modifier le compte">
         <AccountForm

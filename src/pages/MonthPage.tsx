@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import { createDebit, entryToForm, scheduleText, updateEntry as patchEntry } from "../lib/debits";
 import { useInvalidateAll, useMonth, useToggleEntry } from "../lib/queries";
 import { currentMonth, effectiveDay, monthLabel, shiftMonth, todayDay } from "../../shared/month";
 import type { MonthEntry, MonthView } from "../../shared/types";
 import { AccountIcon, DebitIcon } from "../components/BrandIcon";
+import { Columns } from "../components/Columns";
 import { Money } from "../components/Money";
 import { Ring } from "../components/Ring";
 import { Sheet } from "../components/Sheet";
@@ -25,6 +26,7 @@ export function MonthPage() {
   const { data, isPending } = useMonth(month);
   const [adding, setAdding] = useState<{ account: AccountWithEntries; mode: AddMode | null } | null>(null);
   const [editing, setEditing] = useState<MonthEntry | null>(null);
+  const [reordering, setReordering] = useState(false);
   const invalidate = useInvalidateAll();
 
   const all = data?.accounts.flatMap((a) => a.entries) ?? [];
@@ -45,6 +47,13 @@ export function MonthPage() {
     mutationFn: ({ entry, v }: { entry: MonthEntry; v: DebitFormValue }) => patchEntry(entry, v),
     onSuccess: () => {
       setEditing(null);
+      invalidate();
+    },
+  });
+  const saveOrder = useMutation({
+    mutationFn: (ids: string[]) => api("/accounts/order", { method: "PUT", json: { ids } }),
+    onSuccess: () => {
+      setReordering(false);
       invalidate();
     },
   });
@@ -128,16 +137,26 @@ export function MonthPage() {
             </EmptyState>
           )}
 
-          {data.accounts.map((a) => (
-            <AccountBlock
-              key={a.id}
-              account={a}
-              month={month}
-              isCurrent={month === thisMonth}
-              onEdit={setEditing}
-              onAdd={() => setAdding({ account: a, mode: null })}
-            />
-          ))}
+          {data.accounts.length > 1 && (
+            <div className="flex justify-end">
+              <button className="btn-ghost px-3 py-1.5 text-sm" onClick={() => setReordering(true)}>
+                <ArrowUpDown className="size-4" /> Réorganiser les comptes
+              </button>
+            </div>
+          )}
+
+          <Columns>
+            {data.accounts.map((a) => (
+              <AccountBlock
+                key={a.id}
+                account={a}
+                month={month}
+                isCurrent={month === thisMonth}
+                onEdit={setEditing}
+                onAdd={() => setAdding({ account: a, mode: null })}
+              />
+            ))}
+          </Columns>
         </>
       )}
 
@@ -170,6 +189,15 @@ export function MonthPage() {
               />
             </>
           ))}
+      </Sheet>
+      <Sheet open={reordering} onClose={() => setReordering(false)} title="Ordre des comptes">
+        {reordering && data && (
+          <ReorderAccounts
+            accounts={data.accounts}
+            pending={saveOrder.isPending}
+            onSave={(ids) => saveOrder.mutate(ids)}
+          />
+        )}
       </Sheet>
       <Sheet open={!!editing} onClose={() => setEditing(null)} title="Modifier la ligne">
         {editing && (
@@ -280,5 +308,60 @@ function AccountBlock({
         </ul>
       )}
     </section>
+  );
+}
+
+/** Liste des comptes avec des flèches pour monter / descendre ; l'ordre est enregistré pour tous les mois. */
+function ReorderAccounts({
+  accounts,
+  pending,
+  onSave,
+}: {
+  accounts: AccountWithEntries[];
+  pending: boolean;
+  onSave: (ids: string[]) => void;
+}) {
+  const [order, setOrder] = useState(accounts);
+  const move = (i: number, delta: number) =>
+    setOrder((o) => {
+      const next = [...o];
+      [next[i], next[i + delta]] = [next[i + delta], next[i]];
+      return next;
+    });
+  const changed = order.some((a, i) => a.id !== accounts[i].id);
+
+  return (
+    <div className="space-y-4">
+      <ul className="space-y-2">
+        {order.map((a, i) => (
+          <li key={a.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
+            <AccountIcon institution={a.institution} kind={a.kind} iconId={a.iconId} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{a.institution}</span>
+              <span className="block truncate font-medium">{a.name}</span>
+            </span>
+            <button
+              className="btn-ghost p-2"
+              disabled={i === 0}
+              onClick={() => move(i, -1)}
+              aria-label={`Monter ${a.name}`}
+            >
+              <ArrowUp className="size-5" />
+            </button>
+            <button
+              className="btn-ghost p-2"
+              disabled={i === order.length - 1}
+              onClick={() => move(i, 1)}
+              aria-label={`Descendre ${a.name}`}
+            >
+              <ArrowDown className="size-5" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button className="btn-primary w-full" disabled={!changed || pending} onClick={() => onSave(order.map((a) => a.id))}>
+        Enregistrer l'ordre
+      </button>
+    </div>
   );
 }

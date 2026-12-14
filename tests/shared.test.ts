@@ -40,7 +40,7 @@ describe("keep import", () => {
       ["☐ 15 - Orange - 29€", "☑ 05 - Loyer - 850,00 €", "xx - Amazon Kdo - 100€", "[x] 1 - Netflix - 13,49", "Courses ?", ""].join("\n"),
     );
     expect(lines).toEqual([
-      { dayOfMonth: 15, label: "Orange", amountCents: 2900, category: "abonnements", done: false },
+      { dayOfMonth: 15, label: "Orange", amountCents: 2900, category: "telephonie", done: false },
       { dayOfMonth: 5, label: "Loyer", amountCents: 85000, category: "logement", done: true },
       { dayOfMonth: null, label: "Amazon Kdo", amountCents: 10000, category: "shopping", done: false },
       { dayOfMonth: 1, label: "Netflix", amountCents: 1349, category: "abonnements", done: true },
@@ -60,6 +60,14 @@ describe("categories", () => {
     expect(guessCategory("EDF")).toBe("energie");
     expect(guessCategory("MAAF auto")).toBe("assurance");
     expect(guessCategory("Truc")).toBe("autre");
+    expect(guessCategory("Basic Fit")).toBe("sport");
+    expect(guessCategory("Club de padel")).toBe("sport");
+    expect(guessCategory("Prêt immo")).toBe("logement");
+    expect(guessCategory("Prêt auto")).toBe("credit");
+    expect(guessCategory("Chat GPT")).toBe("abonnements");
+    expect(guessCategory("Croquettes chat")).toBe("animaux");
+    expect(guessCategory("Crèche")).toBe("enfants");
+    expect(guessCategory("Deliveroo")).toBe("restaurants");
   });
 });
 
