@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { formatCents } from "../../shared/money";
+import { formatCents, visibleGrouping } from "../../shared/money";
 import { PERIODS, niceTicks, spanMonths, windowSeries, type HistoryPoint, type PeriodId } from "../../shared/history";
 
 const compact = new Intl.NumberFormat("fr-FR", {
@@ -8,7 +8,7 @@ const compact = new Intl.NumberFormat("fr-FR", {
   notation: "compact",
   maximumFractionDigits: 2,
 });
-const axisMoney = (cents: number) => compact.format(cents / 100);
+const axisMoney = (cents: number) => visibleGrouping(compact.format(cents / 100));
 const ms = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const fmt = (date: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(ms(date)).toLocaleDateString("fr-FR", { timeZone: "UTC", ...opts });
@@ -123,7 +123,7 @@ export function BalanceChart({
         ) : (
           series.length > 1 &&
           delta !== 0 && (
-            <span className={delta > 0 ? "text-forest" : "text-danger"}>
+            <span className={delta > 0 ? "text-gain" : "text-danger"}>
               {delta > 0 ? "+" : ""}
               {formatCents(delta, { round: true })}{" "}
               <span className="font-normal text-ink-muted">

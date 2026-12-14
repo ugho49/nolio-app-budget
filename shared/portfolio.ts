@@ -1,4 +1,5 @@
 import type { AccountKind } from "./accounts";
+import { visibleGrouping } from "./money";
 
 /** Comptes qui peuvent détenir des lignes (actions, ETF…) valorisées au cours. */
 export const PORTFOLIO_KINDS = ["pea", "brokerage"] as const satisfies readonly AccountKind[];
@@ -155,16 +156,16 @@ export function formatPrice(micros: number, currency = "EUR") {
     f = new Intl.NumberFormat("fr-FR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 4 });
     priceFormats.set(key, f);
   }
-  return f.format(micros / MICROS);
+  return visibleGrouping(f.format(micros / MICROS));
 }
 
 export function formatQuantity(micros: number) {
-  return (micros / MICROS).toLocaleString("fr-FR", { maximumFractionDigits: 6 });
+  return visibleGrouping((micros / MICROS).toLocaleString("fr-FR", { maximumFractionDigits: 6 }));
 }
 
 export function formatPct(ratio: number | null, { signed = true } = {}) {
   if (ratio == null) return "–";
-  const s = (ratio * 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const s = visibleGrouping((ratio * 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   return `${signed && ratio > 0 ? "+" : ""}${s} %`;
 }
 

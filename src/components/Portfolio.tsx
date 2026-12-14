@@ -27,9 +27,9 @@ export const lineColor = (i: number) => LINE_COLORS[i % LINE_COLORS.length];
 const centsToInput = (c: number | null | undefined) =>
   c == null ? "" : (c / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2, useGrouping: false });
 
-/** Montant signé coloré : vert forêt si positif, rouge si négatif. */
+/** Montant signé coloré : vert si positif, rouge si négatif. */
 export function Gain({ cents, pct, className = "" }: { cents: number; pct?: number | null; className?: string }) {
-  const color = cents > 0 ? "text-forest" : cents < 0 ? "text-danger" : "text-ink-muted";
+  const color = cents > 0 ? "text-gain" : cents < 0 ? "text-danger" : "text-ink-muted";
   return (
     <span className={`tabular whitespace-nowrap ${color} ${className}`}>
       {cents > 0 ? "+" : ""}
@@ -127,13 +127,13 @@ export function PortfolioCard({
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 pt-3 text-sm">
         <Stat label="Plus-value latente" sub={`sur ${formatCents(s.costCents, { round: true })} investis`}>
           <Gain cents={s.gainCents} />
-          <span className={`block text-xs font-normal ${s.gainCents < 0 ? "text-danger" : "text-forest"}`}>
+          <span className={`block text-xs font-normal ${s.gainCents < 0 ? "text-danger" : "text-gain"}`}>
             {formatPct(s.gainPct)}
           </span>
         </Stat>
         <Stat label="Aujourd'hui">
           <Gain cents={s.dayChangeCents} />
-          <span className={`block text-xs font-normal ${s.dayChangeCents < 0 ? "text-danger" : "text-forest"}`}>
+          <span className={`block text-xs font-normal ${s.dayChangeCents < 0 ? "text-danger" : "text-gain"}`}>
             {formatPct(s.dayChangePct)}
           </span>
         </Stat>
@@ -146,7 +146,7 @@ export function PortfolioCard({
           {s.performanceCents != null ? (
             <Stat label="Depuis l'ouverture" sub={`${formatCents(portfolio.contributionsCents!, { round: true })} versés`}>
               <Gain cents={s.performanceCents} />
-              <span className={`block text-xs font-normal ${s.performanceCents < 0 ? "text-danger" : "text-forest"}`}>
+              <span className={`block text-xs font-normal ${s.performanceCents < 0 ? "text-danger" : "text-gain"}`}>
                 {formatPct(s.performancePct)}
               </span>
             </Stat>
@@ -199,7 +199,7 @@ export function PortfolioCard({
               </span>
               <span className="shrink-0 text-right">
                 <span className="block font-semibold tabular">{formatCents(l.valueCents)}</span>
-                <span className={`block text-xs tabular ${l.gainCents < 0 ? "text-danger" : "text-forest"}`}>
+                <span className={`block text-xs tabular ${l.gainCents < 0 ? "text-danger" : "text-gain"}`}>
                   {l.gainCents > 0 ? "+" : ""}
                   {formatCents(l.gainCents, { round: true })} · {formatPct(l.gainPct)}
                 </span>
@@ -266,7 +266,7 @@ export function PositionDetail({ line, color, onEdit }: { line: PositionLine; co
           {line.dayChangeCents != null ? (
             <>
               <Gain cents={line.dayChangeCents} />
-              <span className={`block text-xs font-normal ${line.dayChangeCents < 0 ? "text-danger" : "text-forest"}`}>
+              <span className={`block text-xs font-normal ${line.dayChangeCents < 0 ? "text-danger" : "text-gain"}`}>
                 {dayPerShare != null && `${dayPerShare > 0 ? "+" : ""}${formatPrice(dayPerShare)} · `}
                 {formatPct(line.dayChangePct)}
               </span>

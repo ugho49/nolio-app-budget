@@ -79,7 +79,7 @@ export function WealthPage() {
             </div>
           )}
           {delta !== null && delta !== 0 && (
-            <div className={`mt-1 text-sm font-medium ${delta > 0 ? "text-forest" : "text-danger"}`}>
+            <div className={`mt-1 text-sm font-medium ${delta > 0 ? "text-gain" : "text-danger"}`}>
               {delta > 0 ? "+" : ""}
               <Money cents={delta} round /> depuis la dernière mise à jour
             </div>
