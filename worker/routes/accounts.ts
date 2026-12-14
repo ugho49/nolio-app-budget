@@ -7,7 +7,7 @@ import { importKeepNote } from "../services/keep-import.service";
 import { createRecurring, deleteRecurring, updateRecurring } from "../services/recurring.service";
 import { parseBody, todayIn } from "../util";
 import { assertOwnIcon } from "./icons";
-import { accountInput, accountPatch, recurringInput, recurringPatch } from "./validation";
+import { accountInput, accountOrder, accountPatch, recurringInput, recurringPatch } from "./validation";
 
 const notFound = { error: "not_found" } as const;
 
@@ -18,6 +18,11 @@ export const accountRoutes = new Hono<AppEnv>()
     await assertOwnIcon(c, input.iconId);
     const account = await c.var.repos.accounts.create(input, todayIn(c.var.user.timeZone));
     return c.json(toAccount(account), 201);
+  })
+  .put("/order", async (c) => {
+    const { ids } = await parseBody(c, accountOrder);
+    await c.var.repos.accounts.reorder(ids);
+    return c.json((await c.var.repos.accounts.listActive()).map(toAccount));
   })
   .patch("/:id", async (c) => {
     const patch = await parseBody(c, accountPatch);

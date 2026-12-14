@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { type SQL, and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { schema, type Db } from "../db/client";
 import type { AccountKind } from "../../shared/accounts";
 import type { Account } from "../../shared/types";
@@ -35,7 +35,7 @@ export function toAccount(a: AccountRow): Account {
 export function accountsRepository(db: Db, userId: string) {
   const own = (id: string) =>
     and(eq(schema.accounts.id, id), eq(schema.accounts.userId, userId), isNull(schema.accounts.archivedAt));
-  const active = (extra?: ReturnType<typeof eq>) =>
+  const active = (extra?: SQL) =>
     and(eq(schema.accounts.userId, userId), isNull(schema.accounts.archivedAt), extra);
   const ordered = [asc(schema.accounts.position), asc(schema.accounts.createdAt)];
 
@@ -67,10 +67,20 @@ export function accountsRepository(db: Db, userId: string) {
     },
     /** Crée le compte ; un solde initial est daté du jour et entre dans l'historique. */
     async create(input: NewAccount, today: string): Promise<AccountRow> {
+      // Sans position explicite, le nouveau compte se range après les autres.
+      const position =
+        input.position ??
+        (
+          await db
+            .select({ next: sql<number>`coalesce(max(${schema.accounts.position}) + 1, 0)::integer` })
+            .from(schema.accounts)
+            .where(active())
+        )[0].next;
       const [account] = await db
         .insert(schema.accounts)
         .values({
           ...input,
+          position,
           userId,
           balanceCents: input.balanceCents ?? 0,
           balanceUpdatedAt: input.balanceCents !== undefined ? new Date() : null,
@@ -93,6 +103,21 @@ export function accountsRepository(db: Db, userId: string) {
       if (!account) return null;
       await snapshot(account.id, today, balanceCents);
       return account;
+    },
+    /**
+     * Range les comptes dans l'ordre donné (positions 0, 1, 2…). Les ids inconnus ou d'un autre
+     * utilisateur sont ignorés ; les comptes absents de la liste gardent leur position.
+     */
+    async reorder(ids: string[]): Promise<void> {
+      if (ids.length === 0) return;
+      const position = sql`case ${schema.accounts.id} ${sql.join(
+        ids.map((id, i) => sql`when ${id}::uuid then ${i}::integer`),
+        sql` `,
+      )} end`;
+      await db
+        .update(schema.accounts)
+        .set({ position })
+        .where(active(inArray(schema.accounts.id, ids)));
     },
     /** Archivage plutôt que suppression : l'historique du patrimoine reste cohérent. */
     async archive(id: string) {

@@ -42,6 +42,8 @@ export const accountInput = z.object({
   position: z.number().int().optional(),
 });
 export const accountPatch = accountInput.omit({ balanceCents: true }).partial();
+/** Nouvel ordre d'affichage : ids des comptes, du premier au dernier. */
+export const accountOrder = z.object({ ids: z.array(z.string().uuid()).min(1).max(200) });
 
 const recurringFields = debitFields.extend({
   intervalMonths: z

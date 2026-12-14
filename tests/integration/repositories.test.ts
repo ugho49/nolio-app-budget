@@ -82,6 +82,23 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect((await alice.entries.listForMonth(thisMonth)).map((e) => e.id)).toContain(entry!.id);
   });
 
+  it("reorders accounts without touching another user's", async () => {
+    const carol = await newUser("carol");
+    const a = await newAccount(carol);
+    const b = await newAccount(carol);
+    const c = await newAccount(carol);
+    expect((await carol.accounts.listTracked()).map((x) => x.id)).toEqual([a.id, b.id, c.id]);
+
+    await carol.accounts.reorder([c.id, a.id, b.id]);
+    expect((await carol.accounts.listTracked()).map((x) => x.id)).toEqual([c.id, a.id, b.id]);
+
+    const bobAccount = await newAccount(bob);
+    const before = (await bob.accounts.listActive()).find((x) => x.id === bobAccount.id)!.position;
+    await carol.accounts.reorder([bobAccount.id, b.id]);
+    expect((await bob.accounts.listActive()).find((x) => x.id === bobAccount.id)!.position).toBe(before);
+    expect((await carol.accounts.listActive()).find((x) => x.id === b.id)!.position).toBe(1);
+  });
+
   it("isolates icons and copies a template's icon to its month lines", async () => {
     const icon = await alice.icons.create({ contentType: "image/webp", sizeBytes: 1234 });
     expect(alice.icons.objectKey(icon.id)).toContain(icon.id);

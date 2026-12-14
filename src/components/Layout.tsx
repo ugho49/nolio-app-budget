@@ -38,22 +38,54 @@ export function Layout() {
 
   const user = me.data;
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
-      <header className="pt-safe flex items-center justify-between px-5 pb-2">
-        <img src="/brand/wordmark.png" alt="nolio" className="h-7" />
-        <NavLink to="/profil" className="size-10 overflow-hidden rounded-full bg-mint-100 ring-2 ring-white">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:max-w-6xl lg:flex-row lg:gap-8 lg:px-6">
+      {/* Desktop : barre latérale à gauche à la place des onglets du bas. */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-56 lg:shrink-0 lg:flex-col lg:py-8">
+        <img src="/brand/wordmark.png" alt="nolio" className="mb-10 ml-3 h-8 self-start" />
+        <nav className="flex flex-col gap-1">
+          {TABS.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === "/"}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-2xl px-3 py-2.5 font-medium transition ${
+                  isActive ? "bg-mint-100 text-forest" : "text-ink-muted hover:bg-black/5"
+                }`
+              }
+            >
+              <Icon className="size-5" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <NavLink to="/profil" className="mt-auto flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-black/5">
           <img
             src={user.avatarUrl ?? "/brand/avatar.webp"}
             alt=""
             referrerPolicy="no-referrer"
-            className="size-full object-cover"
+            className="size-9 rounded-full bg-mint-100 object-cover ring-2 ring-white"
           />
+          <span className="min-w-0 truncate text-sm font-medium">{user.name ?? user.email}</span>
         </NavLink>
-      </header>
-      <main className="flex-1 px-4 pb-28">
-        <Outlet />
-      </main>
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-cream/90 backdrop-blur">
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="pt-safe flex items-center justify-between px-5 pb-2 lg:hidden">
+          <img src="/brand/wordmark.png" alt="nolio" className="h-7" />
+          <NavLink to="/profil" className="size-10 overflow-hidden rounded-full bg-mint-100 ring-2 ring-white">
+            <img
+              src={user.avatarUrl ?? "/brand/avatar.webp"}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="size-full object-cover"
+            />
+          </NavLink>
+        </header>
+        <main className="flex-1 px-4 pb-28 lg:px-0 lg:pt-6 lg:pb-12">
+          <Outlet />
+        </main>
+      </div>
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-cream/90 backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-4 px-3 pt-2">
           {TABS.map(({ to, label, icon: Icon }) => (
             <NavLink
