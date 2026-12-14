@@ -12,8 +12,8 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      // Remplacer par l'id renvoyé par `wrangler hyperdrive create nolio-db --connection-string=...`
-      "id": "00000000000000000000000000000000",
+      // Config Hyperdrive "nolio-db" (cache désactivé) vers Neon
+      "id": "24201e6fc2234103843ba2590664348d",
       "localConnectionString": "postgres://nolio:nolio@localhost:5432/nolio"
     }
   ]
