@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Baby,
   Car,
   CreditCard,
@@ -51,6 +52,7 @@ const ICONS: Record<Category, typeof Home> = {
   credit: HandCoins,
   impots: Landmark,
   epargne: PiggyBank,
+  virement: ArrowLeftRight,
   autre: MoreHorizontal,
 };
 

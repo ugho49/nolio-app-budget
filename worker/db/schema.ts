@@ -87,6 +87,12 @@ export const accounts = pgTable(
   (t) => [index("accounts_user_idx").on(t.userId)],
 );
 
+/**
+ * Virement interne (catégorie « virement ») : compte de l'utilisateur qui reçoit l'argent.
+ * Facultatif : null = vers un compte hors Nolio. Ces lignes ne comptent pas dans le total du mois.
+ */
+const transferAccountId = () => uuid("transfer_account_id").references(() => accounts.id, { onDelete: "set null" });
+
 export const balanceSnapshots = pgTable(
   "balance_snapshots",
   {
@@ -122,6 +128,7 @@ export const recurringDebits = pgTable(
     amountCents: cents("amount_cents").notNull(),
     category: text("category").notNull().default("autre"),
     iconId: iconId(),
+    transferAccountId: transferAccountId(),
     /** 1 = tous les mois, 3 = tous les trimestres, 12 = tous les ans... */
     intervalMonths: smallint("interval_months").notNull().default(1),
     /** Mois de la première échéance (YYYY-MM). */
@@ -168,6 +175,7 @@ export const monthEntries = pgTable(
     amountCents: cents("amount_cents").notNull(),
     category: text("category").notNull().default("autre"),
     iconId: iconId(),
+    transferAccountId: transferAccountId(),
     /** recurring | one_off */
     kind: text("kind").notNull(),
     doneAt: timestamp("done_at", { withTimezone: true }),

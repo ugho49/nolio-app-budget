@@ -29,7 +29,18 @@ const debitFields = z.object({
   amountCents: z.number().int(),
   category: z.enum(CATEGORIES),
   iconId: z.string().uuid().nullable().optional(),
+  /** Virement interne : compte de l'utilisateur qui reçoit l'argent. */
+  transferAccountId: z.string().uuid().nullable().optional(),
 });
+
+/** Un compte destinataire n'a de sens que pour un virement interne. */
+const transferRule: [
+  (v: { category?: string; transferAccountId?: string | null }) => boolean,
+  { message: string; path: string[] },
+] = [
+  (v) => !v.transferAccountId || v.category === undefined || v.category === "virement",
+  { message: "transferAccountId requires category virement", path: ["transferAccountId"] },
+];
 
 export const accountInput = z.object({
   name: z.string().trim().min(1).max(80),
@@ -54,11 +65,15 @@ const recurringFields = debitFields.extend({
   startMonth: monthKey.optional(),
   active: z.boolean().optional(),
 });
-export const recurringInput = recurringFields.refine(...lastDayRule);
-export const recurringPatch = recurringFields.partial().refine(...lastDayRule);
+export const recurringInput = recurringFields.refine(...lastDayRule).refine(...transferRule);
+export const recurringPatch = recurringFields.partial().refine(...lastDayRule).refine(...transferRule);
 
-export const oneOffInput = debitFields.extend({ accountId: z.string().uuid() }).refine(...lastDayRule);
+export const oneOffInput = debitFields
+  .extend({ accountId: z.string().uuid() })
+  .refine(...lastDayRule)
+  .refine(...transferRule);
 export const entryPatch = debitFields
   .partial()
   .extend({ done: z.boolean().optional(), month: monthKey.optional() })
-  .refine(...lastDayRule);
+  .refine(...lastDayRule)
+  .refine(...transferRule);

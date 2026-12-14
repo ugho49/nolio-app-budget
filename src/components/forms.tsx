@@ -1,5 +1,6 @@
 import { useState, type FocusEvent, type ReactNode } from "react";
-import { CATEGORIES, CATEGORY_LABELS, guessCategory, type Category } from "../../shared/categories";
+import { CATEGORIES, CATEGORY_LABELS, guessCategory, isTransfer, type Category } from "../../shared/categories";
+import { useAccounts } from "../lib/queries";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
 import { parseAmountToCents } from "../../shared/money";
 import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
@@ -44,6 +45,8 @@ export type DebitFormValue = {
   category: Category;
   /** Icône envoyée par l'utilisateur (null = automatique). */
   iconId?: string | null;
+  /** Virement interne : compte de l'utilisateur qui reçoit l'argent (null = hors Nolio). */
+  transferAccountId?: string | null;
   /** Récurrent : fréquence et première échéance. */
   intervalMonths?: number;
   startMonth?: string;
@@ -59,6 +62,7 @@ export type DebitFormValue = {
  */
 export function DebitForm({
   mode,
+  accountId,
   initial,
   defaultMonth,
   submitLabel,
@@ -67,6 +71,8 @@ export function DebitForm({
   pending,
 }: {
   mode: "recurring" | "one_off" | "entry";
+  /** Compte d'où part le prélèvement (exclu des destinations d'un virement). */
+  accountId?: string;
   initial?: Partial<DebitFormValue>;
   /** Mois proposé par défaut (mois affiché) pour la première échéance ou la date d'un unique. */
   defaultMonth?: string;
@@ -85,6 +91,9 @@ export function DebitForm({
   const [category, setCategory] = useState<Category>(initial?.category ?? "autre");
   const [categoryTouched, setCategoryTouched] = useState(!!initial?.category);
   const [iconId, setIconId] = useState<string | null>(initial?.iconId ?? null);
+  const [transferAccountId, setTransferAccountId] = useState<string | null>(initial?.transferAccountId ?? null);
+  const { data: accounts } = useAccounts();
+  const transferTargets = (accounts ?? []).filter((a) => a.id !== accountId);
   const [intervalMonths, setIntervalMonths] = useState(initial?.intervalMonths ?? 1);
   const [startMonth, setStartMonth] = useState(initial?.startMonth ?? baseMonth);
   const [dated, setDated] = useState(initial ? initial.month != null : true);
@@ -126,6 +135,7 @@ export function DebitForm({
           amountCents: amountCents!,
           category,
           iconId,
+          transferAccountId: isTransfer(category) ? transferAccountId : null,
         };
         if (mode === "recurring") onSubmit({ ...base, intervalMonths, startMonth });
         else if (mode === "one_off") onSubmit({ ...base, month: dated ? month : null });
@@ -322,6 +332,30 @@ export function DebitForm({
           ))}
         </div>
       </div>
+      {isTransfer(category) && (
+        <div>
+          <label className="label" htmlFor="transfer-account">
+            Vers quel compte ?
+          </label>
+          <select
+            id="transfer-account"
+            className="field"
+            value={transferAccountId ?? ""}
+            onChange={(e) => setTransferAccountId(e.target.value || null)}
+          >
+            <option value="">Un compte à moi hors Nolio</option>
+            {transferTargets.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.institution} · {a.name}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-xs text-ink-muted">
+            L'argent reste à toi : ce virement ne compte pas dans le total du mois
+            {transferAccountId ? ", et il est ajouté au solde estimé du compte qui le reçoit" : ""}.
+          </p>
+        </div>
+      )}
       <IconField
         value={iconId}
         onChange={setIconId}

@@ -6,6 +6,7 @@ import { toAccount, toEntry, toRecurring } from "../repositories";
 import { importKeepNote } from "../services/keep-import.service";
 import { createRecurring, deleteRecurring, updateRecurring } from "../services/recurring.service";
 import { parseBody, todayIn } from "../util";
+import { assertOwnTransferTarget } from "./guards";
 import { assertOwnIcon } from "./icons";
 import { accountInput, accountOrder, accountPatch, recurringInput, recurringPatch } from "./validation";
 
@@ -50,6 +51,7 @@ export const accountRoutes = new Hono<AppEnv>()
   .post("/:id/recurring", async (c) => {
     const input = await parseBody(c, recurringInput);
     await assertOwnIcon(c, input.iconId);
+    await assertOwnTransferTarget(c, input.transferAccountId, c.req.param("id"));
     const template = await createRecurring(c.var.repos, c.req.param("id"), input, c.var.user.timeZone);
     return template ? c.json(toRecurring(template), 201) : c.json(notFound, 404);
   })
@@ -63,6 +65,7 @@ export const recurringRoutes = new Hono<AppEnv>()
   .patch("/:id", async (c) => {
     const input = await parseBody(c, recurringPatch);
     await assertOwnIcon(c, input.iconId);
+    await assertOwnTransferTarget(c, input.transferAccountId);
     const template = await updateRecurring(c.var.repos, c.req.param("id"), input, c.var.user.timeZone);
     return template ? c.json(toRecurring(template)) : c.json(notFound, 404);
   })

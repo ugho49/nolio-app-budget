@@ -28,6 +28,8 @@ export type RecurringDebit = {
   amountCents: number;
   category: Category;
   iconId: string | null;
+  /** Virement interne : compte qui reçoit l'argent (null = compte hors Nolio ou pas un virement). */
+  transferAccountId: string | null;
   intervalMonths: number;
   startMonth: string;
   active: boolean;
@@ -45,6 +47,7 @@ export type MonthEntry = {
   amountCents: number;
   category: Category;
   iconId: string | null;
+  transferAccountId: string | null;
   kind: "recurring" | "one_off";
   doneAt: string | null;
 };

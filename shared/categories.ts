@@ -1,3 +1,5 @@
+import { findBrand, normalizeForMatch } from "./brands";
+
 export const CATEGORIES = [
   "logement",
   "alimentation",
@@ -22,6 +24,7 @@ export const CATEGORIES = [
   "credit",
   "impots",
   "epargne",
+  "virement",
   "autre",
 ] as const;
 
@@ -51,13 +54,15 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   credit: "Crédits",
   impots: "Impôts",
   epargne: "Épargne",
+  virement: "Virement interne",
   autre: "Autre",
 };
 
 /** L'ordre compte : la première catégorie dont le motif correspond gagne. */
 const KEYWORDS: [Category, RegExp][] = [
+  ["virement", /\b(virement|vir|transferts?|transfer)\b/i],
   ["logement", /\b(loyer|cr[eé]dit immo|pr[eê]t immo|syndic|copro|immo)\b/i],
-  ["credit", /\b(pr[eê]t|cr[eé]dit|emprunt|cofidis|cetelem|sofinco|leasing|loa|lld)\b/i],
+  ["credit", /\b(pr[eê]t|cr[eé]dit(?! (mutuel|agricole|du nord|lyonnais|coop[eé]ratif))|emprunt|cofidis|cetelem|sofinco|leasing|loa|lld)\b/i],
   ["telephonie", /\b(orange|free|sfr|bouygues|sosh|red|box|forfait|mobile|internet|fibre)\b/i],
   ["abonnements", /\b(netflix|spotify|disney|deezer|canal|youtube|icloud|google one|prime|apple|chat ?gpt|claude|abonnement|abo)\b/i],
   ["energie", /\b(edf|engie|total ?energies|gaz|[ée]lectricit[ée]|eau|veolia|suez)\b/i],
@@ -71,7 +76,7 @@ const KEYWORDS: [Category, RegExp][] = [
   ["animaux", /\b(v[ée]to|v[ée]t[ée]rinaire|croquettes|chien|chat|animaux)\b/i],
   ["education", /\b([ée]cole|universit[ée]|formation|cours|scolarit[ée]|udemy|coursera|livres?)\b/i],
   ["impots", /\b(imp[oô]ts?|taxe|urssaf|dgfip)\b/i],
-  ["frais_bancaires", /\b(frais|agios|cotisation carte|commission)\b/i],
+  ["frais_bancaires", /\b(frais|agios|cotisation|commission|carte (gold|premier|platinum|infinite|visa|mastercard)|gold|premier)\b/i],
   ["vetements", /\b(v[eê]tements?|zara|h ?& ?m|uniqlo|kiabi|chaussures)\b/i],
   ["beaute", /\b(coiffeur|barbier|sephora|esth[ée]ticienne|manucure|beaut[ée])\b/i],
   ["shopping", /\b(amazon|fnac|zalando|kdo|vinted|ikea|decathlon|darty|boulanger)\b/i],
@@ -81,8 +86,14 @@ const KEYWORDS: [Category, RegExp][] = [
   ["epargne", /\b([ée]pargne|livret|virement pea|pea|assurance vie|av)\b/i],
 ];
 
-/** Devine une catégorie à partir du libellé ("Orange" -> téléphone & internet). */
+/** Une ligne de cette catégorie déplace de l'argent entre deux comptes de l'utilisateur : ce n'est pas une dépense. */
+export const isTransfer = (category: string) => category === "virement";
+
+/** Devine une catégorie à partir du libellé ("Orange" -> téléphone & internet, "Revolut" -> virement interne). */
 export function guessCategory(label: string): Category {
   for (const [cat, re] of KEYWORDS) if (re.test(label)) return cat;
+  // Un libellé qui n'est qu'un nom de banque (« Revolut ») est presque toujours un virement vers un autre compte.
+  const bank = findBrand(label, "bank");
+  if (bank && bank.id !== "paypal" && !normalizeForMatch(label).replace(bank.match, "").trim()) return "virement";
   return "autre";
 }
