@@ -7,8 +7,18 @@ const eurRound = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 0,
 });
 
+/**
+ * Intl fr-FR sépare les milliers par une espace fine insécable (U+202F). Geist n'a pas ce glyphe :
+ * le navigateur le prend dans une police de secours (SF Pro sur iPhone) où il est quasi invisible,
+ * et « 125 426 € » se lit « 125426 € ». On le remplace par l'espace insécable classique (U+00A0),
+ * que Geist dessine (un quart de cadratin) : le chiffre reste sur une ligne mais se lit par milliers.
+ */
+export function visibleGrouping(formatted: string): string {
+  return formatted.replace(/\u202f/g, "\u00a0");
+}
+
 export function formatCents(cents: number, opts: { round?: boolean } = {}): string {
-  return (opts.round ? eurRound : eur).format(cents / 100);
+  return visibleGrouping((opts.round ? eurRound : eur).format(cents / 100));
 }
 
 /**

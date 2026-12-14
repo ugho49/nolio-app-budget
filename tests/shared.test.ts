@@ -18,6 +18,10 @@ describe("money", () => {
   ])("parse %s", (input, expected) => expect(parseAmountToCents(input)).toBe(expected));
 
   it("formats in French", () => expect(formatCents(120050).replace(/\s/g, " ")).toBe("1 200,50 €"));
+  it("groups thousands with a visible no-break space, never U+202F", () => {
+    expect(formatCents(12542600, { round: true })).toBe("125\u00a0426\u00a0€");
+    expect(formatCents(-11860847)).not.toMatch(/\u202f/);
+  });
 });
 
 describe("month", () => {
