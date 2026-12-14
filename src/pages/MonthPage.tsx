@@ -20,7 +20,8 @@ import { AddDebitChoice, type AddMode } from "../components/AddDebitChoice";
 
 type AccountWithEntries = MonthView["accounts"][number];
 
-const sum = (es: MonthEntry[]) => es.reduce((s, e) => s + e.amountCents, 0);
+/** Total des lignes ; un montant pas encore connu compte 0. */
+const sum = (es: MonthEntry[]) => es.reduce((s, e) => s + (e.amountCents ?? 0), 0);
 
 export function MonthPage() {
   const thisMonth = currentMonth();
@@ -303,6 +304,7 @@ function AccountBlock({
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
                       <span>{scheduleText(month, day, isDone, { withYear: false })}</span>
                       {e.kind === "one_off" && <span className="rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
+                      {e.amountCents === null && <span className="rounded-full bg-cream px-2 py-0.5">montant inconnu</span>}
                       {isTransfer(e.category) && (
                         <span className="rounded-full bg-mint-50 px-2 py-0.5 text-forest">virement interne</span>
                       )}

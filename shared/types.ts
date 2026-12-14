@@ -51,7 +51,8 @@ export type MonthEntry = {
   note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
-  amountCents: number;
+  /** Null : montant pas encore connu (uniques seulement), compté 0 dans les totaux. */
+  amountCents: number | null;
   category: Category;
   kind: "recurring" | "one_off";
   doneAt: string | null;

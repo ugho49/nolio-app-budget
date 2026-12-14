@@ -195,7 +195,7 @@ export function AccountDetailPage() {
                 <h2 className="font-semibold">Uniques à venir</h2>
                 <p className="text-sm text-ink-muted">
                   {oneOffs.length > 0
-                    ? `${formatCents(oneOffs.reduce((s, e) => s + e.amountCents, 0))} · ${oneOffs.length} ligne${oneOffs.length > 1 ? "s" : ""}`
+                    ? `${formatCents(oneOffs.reduce((s, e) => s + (e.amountCents ?? 0), 0))} · ${oneOffs.length} ligne${oneOffs.length > 1 ? "s" : ""}`
                     : "Rien de prévu"}
                 </p>
               </div>

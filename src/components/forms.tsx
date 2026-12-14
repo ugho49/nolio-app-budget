@@ -7,8 +7,8 @@ import type { Account } from "../../shared/types";
 import { AccountIcon, IconField } from "./BrandIcon";
 import { useInstitutions } from "../lib/queries";
 
-const centsToInput = (c: number | undefined) =>
-  c === undefined ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
+const centsToInput = (c: number | null | undefined) =>
+  c == null ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
 
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
@@ -41,7 +41,8 @@ export type DebitFormValue = {
   note?: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
-  amountCents: number;
+  /** Null : montant pas encore connu (unique seulement). */
+  amountCents: number | null;
   category: Category;
   /** Récurrent : fréquence et première échéance. */
   intervalMonths?: number;
@@ -53,7 +54,7 @@ export type DebitFormValue = {
 /**
  * Formulaire d'une ligne "15 - Orange - 29€".
  * - recurring : modèle récurrent (fréquence + première échéance)
- * - one_off : prélèvement unique, à date connue (mois + jour) ou inconnue
+ * - one_off : prélèvement unique ; jour vide = date inconnue, montant vide = montant inconnu
  * - entry : une ligne récurrente d'un mois donné (jour, libellé, montant, catégorie)
  */
 export function DebitForm({
@@ -85,25 +86,25 @@ export function DebitForm({
   const [categoryTouched, setCategoryTouched] = useState(!!initial?.category);
   const [intervalMonths, setIntervalMonths] = useState(initial?.intervalMonths ?? 1);
   const [startMonth, setStartMonth] = useState(initial?.startMonth ?? baseMonth);
-  const [dated, setDated] = useState(initial ? initial.month != null : true);
   const [month, setMonth] = useState(initial?.month ?? baseMonth);
 
-  const showDay = mode !== "one_off" || dated;
+  const oneOff = mode === "one_off";
   const amountCents = parseAmountToCents(amount);
+  // Un unique peut être saisi sans montant : il est alors « montant inconnu ».
+  const amountUnknown = oneOff && !amount.trim();
   const dayNum = day ? Number(day) : null;
   const dayInvalid = dayNum !== null && (dayNum < 1 || dayNum > 31);
-  const dayRequired = mode === "recurring" || (mode === "one_off" && dated);
+  // Un unique sans jour (ni fin de mois) est à date inconnue : pas besoin de choisir le mois.
+  const dated = !oneOff || dayNum !== null || lastDay;
   const errs = useShowErrors();
   const errors = {
-    day: !showDay
-      ? null
-      : dayInvalid
-        ? "Entre 1 et 31"
-        : dayRequired && !dayNum && !lastDay
-          ? "Indique un jour, ou coche « Dernier jour du mois »"
-          : null,
+    day: dayInvalid
+      ? "Entre 1 et 31"
+      : mode === "recurring" && !dayNum && !lastDay
+        ? "Indique un jour, ou coche « Dernier jour du mois »"
+        : null,
     label: label.trim() ? null : "Indique un libellé",
-    amount: amountError(amount, amountCents),
+    amount: amountUnknown ? null : amountError(amount, amountCents),
   };
   const dayBad = dayInvalid || (!!errors.day && errs.show("day"));
   const valid = !errors.day && !errors.label && !errors.amount;
@@ -119,9 +120,9 @@ export function DebitForm({
         const base = {
           label: label.trim(),
           note: note.trim() || null,
-          dayOfMonth: showDay && !lastDay ? dayNum : null,
-          lastDay: showDay && lastDay,
-          amountCents: amountCents!,
+          dayOfMonth: lastDay ? null : dayNum,
+          lastDay,
+          amountCents: amountUnknown ? null : amountCents,
           category,
         };
         if (mode === "recurring") onSubmit({ ...base, intervalMonths, startMonth });
@@ -129,69 +130,29 @@ export function DebitForm({
         else onSubmit(base);
       }}
     >
-      {mode === "one_off" && (
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1" role="radiogroup" aria-label="Date du prélèvement">
-          {[
-            [true, "Date connue"],
-            [false, "Date inconnue"],
-          ].map(([v, text]) => (
-            <button
-              type="button"
-              key={String(v)}
-              role="radio"
-              aria-checked={dated === v}
-              onClick={() => setDated(v as boolean)}
-              className={`rounded-full px-3 py-2 text-sm font-medium ${dated === v ? "bg-forest text-cream" : "text-ink-muted"}`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-      )}
-      {mode === "one_off" && !dated && (
-        <p className="-mt-2 text-xs text-ink-muted">
-          Il reste dans le mois en cours, et passe au suivant tant qu'il n'est pas coché.
-        </p>
-      )}
-      {mode === "one_off" && dated && (
+      <div className="grid grid-cols-[5rem_1fr] gap-3">
         <div>
-          <label className="label" htmlFor="month">
-            Mois
+          <label className="label" htmlFor="day">
+            Jour
           </label>
-          <select id="month" className="field" value={month} onChange={(e) => setMonth(e.target.value)}>
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {monthLabel(m)}
-              </option>
-            ))}
-          </select>
+          <input
+            id="day"
+            className={`field text-center disabled:opacity-50 ${dayBad ? "border-danger" : ""}`}
+            inputMode="numeric"
+            placeholder={lastDay ? "fin" : oneOff ? "?" : "1–31"}
+            disabled={lastDay}
+            aria-invalid={dayBad}
+            aria-describedby={dayBad ? "day-error" : undefined}
+            onBlur={errs.blur("day")}
+            value={lastDay ? "" : day}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+              // Refuse ce qui ne peut pas être un jour du mois (32+, 00) au lieu de bloquer le bouton en silence.
+              if (digits.length === 2 && (Number(digits) < 1 || Number(digits) > 31)) return;
+              setDay(digits);
+            }}
+          />
         </div>
-      )}
-      <div className={showDay ? "grid grid-cols-[5rem_1fr] gap-3" : ""}>
-        {showDay && (
-          <div>
-            <label className="label" htmlFor="day">
-              Jour
-            </label>
-            <input
-              id="day"
-              className={`field text-center disabled:opacity-50 ${dayBad ? "border-danger" : ""}`}
-              inputMode="numeric"
-              placeholder={lastDay ? "fin" : "xx"}
-              disabled={lastDay}
-              aria-invalid={dayBad}
-              aria-describedby={dayBad ? "day-error" : undefined}
-              onBlur={errs.blur("day")}
-              value={lastDay ? "" : day}
-              onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-                // Refuse ce qui ne peut pas être un jour du mois (32+, 00) au lieu de bloquer le bouton en silence.
-                if (digits.length === 2 && (Number(digits) < 1 || Number(digits) > 31)) return;
-                setDay(digits);
-              }}
-            />
-          </div>
-        )}
         <div>
           <label className="label" htmlFor="label">
             Libellé
@@ -213,24 +174,41 @@ export function DebitForm({
           {errors.label && errs.show("label") && <FieldError id="label-error">{errors.label}</FieldError>}
         </div>
       </div>
-      {showDay && (
-        <div className="-mt-2 space-y-1">
-          {dayBad && <FieldError id="day-error">{errors.day}</FieldError>}
-          <label className="flex w-fit items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 accent-forest"
-              checked={lastDay}
-              onChange={(e) => {
-                setLastDay(e.target.checked);
-                if (e.target.checked) setDay("");
-              }}
-            />
-            Dernier jour du mois
+      <div className="-mt-2 space-y-1">
+        {dayBad && <FieldError id="day-error">{errors.day}</FieldError>}
+        <label className="flex w-fit items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-forest"
+            checked={lastDay}
+            onChange={(e) => {
+              setLastDay(e.target.checked);
+              if (e.target.checked) setDay("");
+            }}
+          />
+          Dernier jour du mois
+        </label>
+        {!lastDay && dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
+          <p className="text-xs text-ink-muted">Les mois plus courts, il tombera le dernier jour du mois.</p>
+        )}
+        {oneOff && !dated && (
+          <p className="text-xs text-ink-muted">
+            Jour vide : date inconnue. Il reste dans le mois en cours, et passe au suivant tant qu'il n'est pas coché.
+          </p>
+        )}
+      </div>
+      {oneOff && dated && (
+        <div>
+          <label className="label" htmlFor="month">
+            Mois
           </label>
-          {!lastDay && dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
-            <p className="text-xs text-ink-muted">Les mois plus courts, il tombera le dernier jour du mois.</p>
-          )}
+          <select id="month" className="field" value={month} onChange={(e) => setMonth(e.target.value)}>
+            {months.map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+              </option>
+            ))}
+          </select>
         </div>
       )}
       <div>
@@ -281,14 +259,15 @@ export function DebitForm({
       )}
       <div>
         <label className="label" htmlFor="amount">
-          Montant
+          Montant {oneOff && <span className="font-normal">(optionnel)</span>}
         </label>
         <div className="relative">
           <input
             id="amount"
             className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
             inputMode="decimal"
-            placeholder="29,99"
+            // Un unique se saisit aussi avant de connaître le montant.
+            placeholder={oneOff ? "Pas encore connu" : "29,99"}
             aria-invalid={!!errors.amount && errs.show("amount")}
             aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
             onBlur={errs.blur("amount")}

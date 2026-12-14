@@ -1,0 +1,1 @@
+ALTER TABLE "month_entries" ALTER COLUMN "amount_cents" DROP NOT NULL;

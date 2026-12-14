@@ -62,8 +62,12 @@ const recurringFields = debitFields.extend({
 export const recurringInput = recurringFields.refine(...lastDayRule);
 export const recurringPatch = recurringFields.partial().refine(...lastDayRule);
 
-export const oneOffInput = debitFields.extend({ accountId: z.string().uuid() }).refine(...lastDayRule);
+/** Un unique peut avoir un montant pas encore connu (null). */
+const unknownAmount = z.number().int().nullable();
+export const oneOffInput = debitFields
+  .extend({ accountId: z.string().uuid(), amountCents: unknownAmount })
+  .refine(...lastDayRule);
 export const entryPatch = debitFields
   .partial()
-  .extend({ done: z.boolean().optional(), month: monthKey.optional() })
+  .extend({ done: z.boolean().optional(), month: monthKey.optional(), amountCents: unknownAmount.optional() })
   .refine(...lastDayRule);

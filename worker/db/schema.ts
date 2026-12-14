@@ -180,7 +180,8 @@ export const monthEntries = pgTable(
     note: text("note"),
     dayOfMonth: smallint("day_of_month"),
     lastDay: boolean("last_day").notNull().default(false),
-    amountCents: cents("amount_cents").notNull(),
+    /** Null : montant pas encore connu (uniques seulement), compté 0 dans les totaux. */
+    amountCents: cents("amount_cents"),
     category: text("category").notNull().default("autre"),
     /** recurring | one_off */
     kind: text("kind").notNull(),

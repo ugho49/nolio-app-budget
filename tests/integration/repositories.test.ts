@@ -184,6 +184,33 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect((await repos.entries.listUpcomingOneOffs(account.id, thisMonth)).map((e) => e.id)).toEqual([undated!.id]);
   });
 
+  it("keeps a one-off with an unknown amount, but never removes the amount of a recurring line", async () => {
+    const repos = await newUser("unknown-amount");
+    const account = await newAccount(repos);
+    const oneOff = await repos.entries.createOneOff({
+      accountId: account.id,
+      month: thisMonth,
+      label: "Régul. EDF",
+      dayOfMonth: null,
+      amountCents: null,
+      category: "energie",
+    });
+    expect(oneOff).toMatchObject({ amountCents: null });
+    expect(await repos.entries.update(oneOff!.id, { amountCents: 4200 })).toMatchObject({ amountCents: 4200 });
+    expect(await repos.entries.update(oneOff!.id, { amountCents: null })).toMatchObject({ amountCents: null });
+
+    const template = await createRecurring(
+      repos,
+      account.id,
+      { label: "Netflix", dayOfMonth: 3, amountCents: 1399, category: "abonnements", startMonth: thisMonth },
+      TZ,
+    );
+    const { entries } = await loadMonth(repos, thisMonth, TZ);
+    const line = entries.find((e) => e.recurringId === template!.id)!;
+    expect(await repos.entries.update(line.id, { amountCents: null })).toBeNull();
+    expect((await repos.entries.listForMonth(thisMonth)).find((e) => e.id === line.id)).toMatchObject({ amountCents: 1399 });
+  });
+
   it("recategorizes already-checked lines of the month when a template becomes a transfer", async () => {
     const repos = await newUser("transfer");
     const account = await newAccount(repos);
