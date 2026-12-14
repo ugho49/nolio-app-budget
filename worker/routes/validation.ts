@@ -68,3 +68,13 @@ export const entryPatch = debitFields
   .partial()
   .extend({ done: z.boolean().optional(), month: monthKey.optional() })
   .refine(...lastDayRule);
+
+/** Caractéristiques d'un prêt amortissable. */
+export const loanInput = z.object({
+  principalCents: z.number().int().positive().max(100_000_000_00),
+  /** Millièmes de pour cent : 0 à 30 %. */
+  annualRateMilli: z.number().int().min(0).max(30_000),
+  durationMonths: z.number().int().min(1).max(600),
+  startMonth: monthKey,
+  insuranceCents: z.number().int().min(0).default(0),
+});

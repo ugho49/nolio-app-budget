@@ -4,6 +4,7 @@ export const ACCOUNT_KINDS = [
   "savings",
   "life_insurance",
   "pea",
+  "per",
   "brokerage",
   "crypto",
   "real_estate",
@@ -18,6 +19,7 @@ export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
   savings: "Épargne (livret)",
   life_insurance: "Assurance vie",
   pea: "PEA",
+  per: "PER (épargne retraite)",
   brokerage: "Compte-titres",
   crypto: "Crypto",
   real_estate: "Bien immobilier",
@@ -47,6 +49,7 @@ export function groupOf(kind: AccountKind): AssetGroup {
       return "savings";
     case "life_insurance":
     case "pea":
+    case "per":
     case "brokerage":
     case "crypto":
       return "investments";

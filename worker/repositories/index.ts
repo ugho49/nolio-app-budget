@@ -2,6 +2,7 @@ import type { Db } from "../db/client";
 import { accountsRepository } from "./accounts.repository";
 import { iconsRepository } from "./icons.repository";
 import { institutionsRepository } from "./institutions.repository";
+import { loansRepository } from "./loans.repository";
 import { monthEntriesRepository } from "./month-entries.repository";
 import { recurringDebitsRepository } from "./recurring-debits.repository";
 
@@ -11,6 +12,7 @@ export { toAccount } from "./accounts.repository";
 export { toInstitution } from "./institutions.repository";
 export { toRecurring } from "./recurring-debits.repository";
 export { toEntry } from "./month-entries.repository";
+export { toLoanTerms } from "./loans.repository";
 
 /**
  * Accès aux données d'un utilisateur : chaque repository est construit avec son userId
@@ -23,6 +25,7 @@ export function createRepositories(db: Db, userId: string) {
     recurring: recurringDebitsRepository(db, userId),
     entries: monthEntriesRepository(db, userId),
     icons: iconsRepository(db, userId),
+    loans: loansRepository(db, userId),
   };
 }
 

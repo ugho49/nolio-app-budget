@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Building2, ChartLine, Coins, Home, ImagePlus, Landmark, PiggyBank, Trash2, Users, Wallet } from "lucide-react";
+import { Building2, ChartLine, Coins, Home, Hourglass, ImagePlus, Landmark, PiggyBank, Trash2, Users, Wallet } from "lucide-react";
 import {
   siApple,
   siApplemusic,
@@ -117,6 +117,7 @@ const KIND_ICONS: Partial<Record<AccountKind, typeof Wallet>> = {
   savings: PiggyBank,
   life_insurance: Landmark,
   pea: ChartLine,
+  per: Hourglass,
   brokerage: ChartLine,
   crypto: Coins,
   real_estate: Home,

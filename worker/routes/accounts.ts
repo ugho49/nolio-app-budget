@@ -2,17 +2,22 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
 import { currentMonth } from "../../shared/month";
-import { toAccount, toEntry, toRecurring } from "../repositories";
+import { toAccount, toEntry, toLoanTerms, toRecurring } from "../repositories";
 import { createAccount, updateAccount } from "../services/accounts.service";
 import { importKeepNote } from "../services/keep-import.service";
+import { refreshLoanBalances, saveLoanTerms } from "../services/loans.service";
 import { createRecurring, deleteRecurring, updateRecurring } from "../services/recurring.service";
 import { parseBody, todayIn } from "../util";
-import { accountInput, accountOrder, accountPatch, recurringInput, recurringPatch } from "./validation";
+import { accountInput, accountOrder, accountPatch, loanInput, recurringInput, recurringPatch } from "./validation";
 
 const notFound = { error: "not_found" } as const;
 
 export const accountRoutes = new Hono<AppEnv>()
-  .get("/", async (c) => c.json((await c.var.repos.accounts.listActive()).map(toAccount)))
+  .get("/", async (c) => {
+    const tz = c.var.user.timeZone;
+    await refreshLoanBalances(c.var.repos, currentMonth(tz), todayIn(tz));
+    return c.json((await c.var.repos.accounts.listActive()).map(toAccount));
+  })
   .post("/", async (c) => {
     const input = await parseBody(c, accountInput);
     const account = await createAccount(c.var.repos, input, todayIn(c.var.user.timeZone));
@@ -32,6 +37,20 @@ export const accountRoutes = new Hono<AppEnv>()
     const { balanceCents } = await parseBody(c, z.object({ balanceCents: z.number().int() }));
     const account = await c.var.repos.accounts.updateBalance(c.req.param("id"), balanceCents, todayIn(c.var.user.timeZone));
     return account ? c.json(toAccount(account)) : c.json(notFound, 404);
+  })
+  .get("/:id/loan", async (c) => {
+    const loan = await c.var.repos.loans.get(c.req.param("id"));
+    return c.json(loan ? toLoanTerms(loan) : null);
+  })
+  .put("/:id/loan", async (c) => {
+    const terms = await parseBody(c, loanInput);
+    const tz = c.var.user.timeZone;
+    const loan = await saveLoanTerms(c.var.repos, c.req.param("id"), terms, currentMonth(tz), todayIn(tz));
+    return loan ? c.json(toLoanTerms(loan)) : c.json(notFound, 404);
+  })
+  .delete("/:id/loan", async (c) => {
+    const deleted = await c.var.repos.loans.delete(c.req.param("id"));
+    return deleted ? c.json({ ok: true }) : c.json(notFound, 404);
   })
   .delete("/:id", async (c) => {
     const archived = await c.var.repos.accounts.archive(c.req.param("id"));

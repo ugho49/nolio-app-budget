@@ -118,6 +118,25 @@ export const balanceSnapshots = pgTable(
   (t) => [primaryKey({ columns: [t.accountId, t.date] }), index("snapshots_user_date_idx").on(t.userId, t.date)],
 );
 
+/** Caractéristiques d'un prêt (compte de type loan) : son capital restant dû se calcule chaque mois. */
+export const loans = pgTable("loans", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  principalCents: cents("principal_cents").notNull(),
+  /** Taux nominal annuel en millièmes de pour cent (3,45 % → 3450). */
+  annualRateMilli: integer("annual_rate_milli").notNull(),
+  durationMonths: smallint("duration_months").notNull(),
+  /** Mois de la première échéance (YYYY-MM). */
+  startMonth: text("start_month").notNull(),
+  /** Assurance emprunteur par mois. */
+  insuranceCents: cents("insurance_cents").notNull().default(0),
+  createdAt: createdAt(),
+});
+
 /** Modèle de prélèvement récurrent ("15 - Orange - 29€"), tous les intervalMonths mois à partir de startMonth. */
 export const recurringDebits = pgTable(
   "recurring_debits",

@@ -1,7 +1,8 @@
 import { useState, type FocusEvent, type ReactNode } from "react";
 import { CATEGORIES, CATEGORY_LABELS, guessCategory, isTransfer, type Category } from "../../shared/categories";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
-import { parseAmountToCents } from "../../shared/money";
+import { formatCents, parseAmountToCents } from "../../shared/money";
+import { loanSummary, type LoanTerms } from "../../shared/loans";
 import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
 import type { Account } from "../../shared/types";
 import { AccountIcon, IconField } from "./BrandIcon";
@@ -596,6 +597,213 @@ export function InstitutionForm({
       <button className="btn-primary w-full" disabled={pending}>
         Enregistrer
       </button>
+    </form>
+  );
+}
+
+const MONTH_NAMES = Array.from({ length: 12 }, (_, i) =>
+  new Date(2024, i, 1).toLocaleDateString("fr-FR", { month: "long" }),
+);
+
+/** « 3,45 » → 3450 (millièmes de pour cent) ; null si illisible. */
+function parseRateMilli(raw: string): number | null {
+  const cleaned = raw.replace(/[%\s]/g, "").replace(",", ".");
+  if (!/^\d{1,2}(\.\d{1,3})?$/.test(cleaned)) return null;
+  return Math.round(parseFloat(cleaned) * 1000);
+}
+const rateToInput = (milli: number | undefined) =>
+  milli === undefined ? "" : (milli / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
+
+/** Caractéristiques d'un prêt : le capital restant dû se calcule ensuite tout seul, chaque mois. */
+export function LoanForm({
+  initial,
+  onSubmit,
+  onDelete,
+  pending,
+}: {
+  initial?: LoanTerms | null;
+  onSubmit: (v: LoanTerms) => void;
+  onDelete?: () => void;
+  pending?: boolean;
+}) {
+  const thisMonth = currentMonth();
+  const [principal, setPrincipal] = useState(centsToInput(initial?.principalCents));
+  const [rate, setRate] = useState(rateToInput(initial?.annualRateMilli));
+  const [years, setYears] = useState(initial ? String(Math.floor(initial.durationMonths / 12)) : "");
+  const [extraMonths, setExtraMonths] = useState(initial ? String(initial.durationMonths % 12 || "") : "");
+  const [startYear, setStartYear] = useState(Number((initial?.startMonth ?? thisMonth).slice(0, 4)));
+  const [startMonthNum, setStartMonthNum] = useState(Number((initial?.startMonth ?? thisMonth).slice(5, 7)));
+  const [insurance, setInsurance] = useState(initial?.insuranceCents ? centsToInput(initial.insuranceCents) : "");
+  const errs = useShowErrors();
+
+  const principalCents = parseAmountToCents(principal);
+  const rateMilli = parseRateMilli(rate);
+  const durationMonths = (Number(years) || 0) * 12 + (Number(extraMonths) || 0);
+  const insuranceCents = insurance.trim() ? parseAmountToCents(insurance) : 0;
+  const startMonth = `${startYear}-${String(startMonthNum).padStart(2, "0")}`;
+  const errors = {
+    principal: principalCents !== null && principalCents > 0 ? null : "Indique le capital emprunté",
+    rate: rateMilli !== null && rateMilli <= 30_000 ? null : "Taux invalide (ex. 3,45)",
+    duration: durationMonths >= 1 && durationMonths <= 600 ? null : "Indique la durée",
+    insurance: insuranceCents !== null && insuranceCents >= 0 ? null : "Montant invalide (ex. 25,50)",
+  };
+  const valid = Object.values(errors).every((e) => !e);
+  const terms: LoanTerms | null = valid
+    ? { principalCents: principalCents!, annualRateMilli: rateMilli!, durationMonths, startMonth, insuranceCents: insuranceCents! }
+    : null;
+  const preview = terms && loanSummary(terms, thisMonth);
+  const show = (f: keyof typeof errors) => !!errors[f] && errs.show(f);
+  const years_ = Array.from({ length: 41 }, (_, i) => Number(thisMonth.slice(0, 4)) - 35 + i);
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!terms) return errs.submitAttempt();
+        onSubmit(terms);
+      }}
+    >
+      <div>
+        <label className="label" htmlFor="principal">
+          Capital emprunté
+        </label>
+        <div className="relative">
+          <input
+            id="principal"
+            className={`field pr-10 text-lg font-semibold tabular ${show("principal") ? "border-danger" : ""}`}
+            inputMode="decimal"
+            placeholder="200 000"
+            autoFocus={!initial}
+            onBlur={errs.blur("principal")}
+            value={principal}
+            onChange={(e) => setPrincipal(e.target.value)}
+          />
+          <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
+        </div>
+        {show("principal") && <FieldError id="principal-error">{errors.principal}</FieldError>}
+      </div>
+      <div className="grid grid-cols-[1fr_1.4fr] gap-3">
+        <div>
+          <label className="label" htmlFor="rate">
+            Taux annuel
+          </label>
+          <div className="relative">
+            <input
+              id="rate"
+              className={`field pr-9 tabular ${show("rate") ? "border-danger" : ""}`}
+              inputMode="decimal"
+              placeholder="3,45"
+              onBlur={errs.blur("rate")}
+              value={rate}
+              onChange={(e) => setRate(e.target.value)}
+            />
+            <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">%</span>
+          </div>
+        </div>
+        <div>
+          <span className="label">Durée</span>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="relative">
+              <input
+                aria-label="Années"
+                className={`field pr-10 tabular ${show("duration") ? "border-danger" : ""}`}
+                inputMode="numeric"
+                placeholder="20"
+                onBlur={errs.blur("duration")}
+                value={years}
+                onChange={(e) => setYears(e.target.value.replace(/\D/g, "").slice(0, 2))}
+              />
+              <span className="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-ink-muted">ans</span>
+            </div>
+            <div className="relative">
+              <input
+                aria-label="Mois en plus"
+                className="field pr-11 tabular"
+                inputMode="numeric"
+                placeholder="0"
+                value={extraMonths}
+                onChange={(e) => setExtraMonths(e.target.value.replace(/\D/g, "").slice(0, 2))}
+              />
+              <span className="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-ink-muted">mois</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      {(show("rate") || show("duration")) && <FieldError id="loan-error">{errors.rate ?? errors.duration}</FieldError>}
+      <div>
+        <span className="label">Première échéance</span>
+        <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+          <select
+            aria-label="Mois de la première échéance"
+            className="field"
+            value={startMonthNum}
+            onChange={(e) => setStartMonthNum(Number(e.target.value))}
+          >
+            {MONTH_NAMES.map((m, i) => (
+              <option key={m} value={i + 1}>
+                {m.charAt(0).toUpperCase() + m.slice(1)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Année de la première échéance"
+            className="field"
+            value={startYear}
+            onChange={(e) => setStartYear(Number(e.target.value))}
+          >
+            {years_.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="insurance">
+          Assurance emprunteur <span className="font-normal">(optionnel, par mois)</span>
+        </label>
+        <div className="relative">
+          <input
+            id="insurance"
+            className={`field pr-10 tabular ${show("insurance") ? "border-danger" : ""}`}
+            inputMode="decimal"
+            placeholder="0"
+            onBlur={errs.blur("insurance")}
+            value={insurance}
+            onChange={(e) => setInsurance(e.target.value)}
+          />
+          <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
+        </div>
+        {show("insurance") && <FieldError id="insurance-error">{errors.insurance}</FieldError>}
+      </div>
+      {preview && (
+        <div className="rounded-2xl bg-mint-50 p-4 text-sm">
+          <div className="flex justify-between">
+            <span className="text-ink-muted">Mensualité</span>
+            <span className="font-semibold tabular">
+              {formatCents(preview.monthlyTotalCents)}
+              {terms!.insuranceCents > 0 && <span className="font-normal text-ink-muted"> dont {formatCents(terms!.insuranceCents)} d'assurance</span>}
+            </span>
+          </div>
+          <div className="mt-1 flex justify-between">
+            <span className="text-ink-muted">Capital restant dû ce mois-ci</span>
+            <span className="font-semibold tabular">{formatCents(preview.remainingCents)}</span>
+          </div>
+          <p className="mt-2 text-xs text-ink-muted">
+            Compare la mensualité avec ton offre de prêt : si elle correspond, le capital restant dû sera juste.
+          </p>
+        </div>
+      )}
+      <button className="btn-primary w-full" disabled={pending}>
+        Enregistrer
+      </button>
+      {onDelete && (
+        <button type="button" className="btn w-full bg-white text-danger" onClick={onDelete} disabled={pending}>
+          Ne plus calculer automatiquement
+        </button>
+      )}
     </form>
   );
 }
