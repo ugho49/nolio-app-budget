@@ -1,5 +1,5 @@
 {
-  "id": "a556f850-892c-46ae-8690-64bfceec6ea7",
+  "id": "5b67466a-e624-4fe3-bea4-e2a13de1cafa",
   "prevId": "03452f84-3812-4b30-a4a7-ff4ad4d1f427",
   "version": "7",
   "dialect": "postgresql",
@@ -718,7 +718,7 @@
           "name": "amount_cents",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "category": {
           "name": "category",

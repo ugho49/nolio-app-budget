@@ -35,7 +35,8 @@ export type RecurringDebit = {
   note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
-  amountCents: number;
+  /** Null : montant variable (péages…), renseigné chaque mois sur la ligne du mois. */
+  amountCents: number | null;
   category: Category;
   intervalMonths: number;
   startMonth: string;
@@ -51,7 +52,7 @@ export type MonthEntry = {
   note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
-  /** Null : montant pas encore connu (uniques seulement), compté 0 dans les totaux. */
+  /** Null : montant pas encore connu, compté 0 dans les totaux. */
   amountCents: number | null;
   category: Category;
   kind: "recurring" | "one_off";

@@ -60,6 +60,7 @@ describe("categories", () => {
   it("guesses", () => {
     expect(guessCategory("EDF")).toBe("energie");
     expect(guessCategory("MAAF auto")).toBe("assurance");
+    expect(guessCategory("Péages")).toBe("transport");
     expect(guessCategory("Truc")).toBe("autre");
     expect(guessCategory("Basic Fit")).toBe("sport");
     expect(guessCategory("Club de padel")).toBe("sport");

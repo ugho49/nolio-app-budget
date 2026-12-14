@@ -23,7 +23,7 @@ export type EntryPatch = Partial<{
   note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
-  /** Null : montant pas encore connu, réservé aux uniques. */
+  /** Null : montant pas encore connu. */
   amountCents: number | null;
   category: Category;
   done: boolean;
@@ -113,13 +113,11 @@ export function monthEntriesRepository(db: Db, userId: string) {
       const rows = await createOneOffs([input]);
       return rows?.[0] ?? null;
     },
-    /** Null si la ligne n'est pas à l'utilisateur, ou si l'on retire le montant d'une ligne récurrente. */
     async update(id: string, { done, ...fields }: EntryPatch): Promise<EntryRow | null> {
       const [row] = await db
         .update(t)
         .set({ ...fields, ...(done !== undefined ? { doneAt: done ? new Date() : null } : {}) })
-        // Une ligne d'un récurrent garde toujours un montant : seul un unique peut le perdre.
-        .where(fields.amountCents === null ? and(own(id), eq(t.kind, "one_off")) : own(id))
+        .where(own(id))
         .returning();
       return row ?? null;
     },

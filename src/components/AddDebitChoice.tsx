@@ -9,13 +9,13 @@ export function AddDebitChoice({ onChoose }: { onChoose: (mode: AddMode) => void
       mode: "recurring" as const,
       Icon: Repeat,
       title: "Nouveau prélèvement récurrent",
-      text: "Tous les mois, trimestres, ans… (loyer, abonnement, charges de copro)",
+      text: "Tous les mois, trimestres, ans… (loyer, abonnement, péages au montant variable)",
     },
     {
       mode: "one_off" as const,
       Icon: CalendarClock,
       title: "Nouveau prélèvement unique",
-      text: "Une seule fois, à une date connue ou pas encore (rattrapage d'impôts, achat)",
+      text: "Une seule fois, à une date connue ou pas encore (rattrapage d'impôts, achat), même sans montant",
     },
   ];
   return (

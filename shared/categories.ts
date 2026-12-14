@@ -71,7 +71,7 @@ const KEYWORDS: [Category, RegExp][] = [
   ["energie", /\b(edf|engie|total ?energies|gaz|[ée]lectricit[ée]|eau|veolia|suez)\b/i],
   ["assurance", /\b(assurance|maaf|axa|macif|maif|matmut|allianz|mutuelle|groupama|generali|alan)\b/i],
   ["sport", /\b(sport|salle|basic ?fit|fitness|gym|crossfit|yoga|piscine|club|foot|tennis|padel|running|escalade|on air|keepcool|neoness)\b/i],
-  ["transport", /\b(essence|carburant|p[ée]age|sncf|navigo|tcl|tan|uber|voiture|auto|parking|bus|m[ée]tro|v[ée]lo)\b/i],
+  ["transport", /\b(essence|carburant|p[ée]ages?|sncf|navigo|tcl|tan|uber|voiture|auto|parking|bus|m[ée]tro|v[ée]lo)\b/i],
   ["restaurants", /\b(resto|restaurant|deliveroo|uber ?eats|just ?eat|mcdo|burger|caf[ée]|bar)\b/i],
   ["alimentation", /\b(courses|carrefour|leclerc|lidl|auchan|intermarch[ée]|super ?u|monoprix|franprix|picard|biocoop)\b/i],
   ["sante", /\b(m[ée]decin|pharmacie|dentiste|kin[ée]|ost[ée]o|sant[ée]|psy|opticien|lunettes)\b/i],

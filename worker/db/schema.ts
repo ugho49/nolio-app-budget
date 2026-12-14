@@ -135,7 +135,8 @@ export const recurringDebits = pgTable(
     dayOfMonth: smallint("day_of_month"),
     /** Tombe le dernier jour du mois, quel qu'il soit (dayOfMonth est alors null). */
     lastDay: boolean("last_day").notNull().default(false),
-    amountCents: cents("amount_cents").notNull(),
+    /** Null : montant variable, renseigné chaque mois sur la ligne du mois. */
+    amountCents: cents("amount_cents"),
     category: text("category").notNull().default("autre"),
     /** 1 = tous les mois, 3 = tous les trimestres, 12 = tous les ans... */
     intervalMonths: smallint("interval_months").notNull().default(1),
@@ -180,7 +181,7 @@ export const monthEntries = pgTable(
     note: text("note"),
     dayOfMonth: smallint("day_of_month"),
     lastDay: boolean("last_day").notNull().default(false),
-    /** Null : montant pas encore connu (uniques seulement), compté 0 dans les totaux. */
+    /** Null : montant pas encore connu, compté 0 dans les totaux. */
     amountCents: cents("amount_cents"),
     category: text("category").notNull().default("autre"),
     /** recurring | one_off */

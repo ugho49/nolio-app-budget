@@ -9,7 +9,8 @@ export type NewRecurring = {
   note?: string | null;
   dayOfMonth: number | null;
   lastDay?: boolean;
-  amountCents: number;
+  /** Null : montant variable, renseigné chaque mois. */
+  amountCents: number | null;
   category: Category;
   intervalMonths?: number;
   startMonth: string;

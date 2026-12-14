@@ -26,7 +26,8 @@ const debitFields = z.object({
     .optional(),
   dayOfMonth: z.number().int().min(1).max(31).nullable(),
   lastDay: z.boolean().optional(),
-  amountCents: z.number().int(),
+  /** Null : montant pas encore connu (unique) ou variable (récurrent). */
+  amountCents: z.number().int().nullable(),
   category: z.enum(CATEGORIES),
 });
 
@@ -62,12 +63,8 @@ const recurringFields = debitFields.extend({
 export const recurringInput = recurringFields.refine(...lastDayRule);
 export const recurringPatch = recurringFields.partial().refine(...lastDayRule);
 
-/** Un unique peut avoir un montant pas encore connu (null). */
-const unknownAmount = z.number().int().nullable();
-export const oneOffInput = debitFields
-  .extend({ accountId: z.string().uuid(), amountCents: unknownAmount })
-  .refine(...lastDayRule);
+export const oneOffInput = debitFields.extend({ accountId: z.string().uuid() }).refine(...lastDayRule);
 export const entryPatch = debitFields
   .partial()
-  .extend({ done: z.boolean().optional(), month: monthKey.optional(), amountCents: unknownAmount.optional() })
+  .extend({ done: z.boolean().optional(), month: monthKey.optional() })
   .refine(...lastDayRule);

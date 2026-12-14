@@ -184,7 +184,7 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect((await repos.entries.listUpcomingOneOffs(account.id, thisMonth)).map((e) => e.id)).toEqual([undated!.id]);
   });
 
-  it("keeps a one-off with an unknown amount, but never removes the amount of a recurring line", async () => {
+  it("handles unknown amounts: one-off not yet known, recurring amount filled in month by month", async () => {
     const repos = await newUser("unknown-amount");
     const account = await newAccount(repos);
     const oneOff = await repos.entries.createOneOff({
@@ -197,18 +197,20 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     });
     expect(oneOff).toMatchObject({ amountCents: null });
     expect(await repos.entries.update(oneOff!.id, { amountCents: 4200 })).toMatchObject({ amountCents: 4200 });
-    expect(await repos.entries.update(oneOff!.id, { amountCents: null })).toMatchObject({ amountCents: null });
 
+    // Péages : modèle sans montant, chaque ligne du mois le reçoit quand on le connaît.
     const template = await createRecurring(
       repos,
       account.id,
-      { label: "Netflix", dayOfMonth: 3, amountCents: 1399, category: "abonnements", startMonth: thisMonth },
+      { label: "Péages", dayOfMonth: 5, amountCents: null, category: "transport", startMonth: thisMonth },
       TZ,
     );
+    expect(template).toMatchObject({ amountCents: null });
     const { entries } = await loadMonth(repos, thisMonth, TZ);
     const line = entries.find((e) => e.recurringId === template!.id)!;
-    expect(await repos.entries.update(line.id, { amountCents: null })).toBeNull();
-    expect((await repos.entries.listForMonth(thisMonth)).find((e) => e.id === line.id)).toMatchObject({ amountCents: 1399 });
+    expect(line.amountCents).toBeNull();
+    expect(await repos.entries.update(line.id, { amountCents: 6380 })).toMatchObject({ amountCents: 6380 });
+    expect(await repos.recurring.get(template!.id)).toMatchObject({ amountCents: null });
   });
 
   it("recategorizes already-checked lines of the month when a template becomes a transfer", async () => {

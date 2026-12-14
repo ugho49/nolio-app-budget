@@ -88,7 +88,7 @@ export function AccountDetailPage() {
   const oneOffs = upcoming.data ?? [];
   const thisMonth = currentMonth();
   // Équivalent mensuel : un prélèvement trimestriel compte pour un tiers.
-  const monthlyTotal = debits.filter((d) => d.active).reduce((s, d) => s + d.amountCents / d.intervalMonths, 0);
+  const monthlyTotal = debits.filter((d) => d.active).reduce((s, d) => s + (d.amountCents ?? 0) / d.intervalMonths, 0);
   const hasNonMonthly = debits.some((d) => d.active && d.intervalMonths > 1);
 
   return (

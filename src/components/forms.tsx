@@ -54,7 +54,8 @@ export type DebitFormValue = {
 /**
  * Formulaire d'une ligne "15 - Orange - 29€".
  * - recurring : modèle récurrent (fréquence + première échéance)
- * - one_off : prélèvement unique ; jour vide = date inconnue, montant vide = montant inconnu
+ * - one_off : prélèvement unique ; jour vide = date inconnue
+ * Montant vide = pas encore connu (ou variable pour un récurrent), compté 0 dans les totaux.
  * - entry : une ligne récurrente d'un mois donné (jour, libellé, montant, catégorie)
  */
 export function DebitForm({
@@ -90,8 +91,8 @@ export function DebitForm({
 
   const oneOff = mode === "one_off";
   const amountCents = parseAmountToCents(amount);
-  // Un unique peut être saisi sans montant : il est alors « montant inconnu ».
-  const amountUnknown = oneOff && !amount.trim();
+  // Montant facultatif : pas encore connu (unique), ou variable d'un mois à l'autre (récurrent, ex. péages).
+  const amountUnknown = !amount.trim();
   const dayNum = day ? Number(day) : null;
   const dayInvalid = dayNum !== null && (dayNum < 1 || dayNum > 31);
   // Un unique sans jour (ni fin de mois) est à date inconnue : pas besoin de choisir le mois.
@@ -259,15 +260,14 @@ export function DebitForm({
       )}
       <div>
         <label className="label" htmlFor="amount">
-          Montant {oneOff && <span className="font-normal">(optionnel)</span>}
+          Montant <span className="font-normal">(optionnel)</span>
         </label>
         <div className="relative">
           <input
             id="amount"
             className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
             inputMode="decimal"
-            // Un unique se saisit aussi avant de connaître le montant.
-            placeholder={oneOff ? "Pas encore connu" : "29,99"}
+            placeholder={mode === "recurring" ? "Variable" : "Pas encore connu"}
             aria-invalid={!!errors.amount && errs.show("amount")}
             aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
             onBlur={errs.blur("amount")}
@@ -277,6 +277,11 @@ export function DebitForm({
           <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
         </div>
         {errors.amount && errs.show("amount") && <FieldError id="amount-error">{errors.amount}</FieldError>}
+        {mode === "recurring" && amountUnknown && (
+          <p className="mt-1.5 text-xs text-ink-muted">
+            Laisse vide si le montant change chaque mois : tu le renseigneras sur la ligne du mois quand tu le connaîtras.
+          </p>
+        )}
       </div>
       <div>
         <label className="label">Catégorie</label>
