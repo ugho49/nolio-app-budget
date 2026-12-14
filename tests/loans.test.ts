@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { loanInput } from "../worker/routes/validation";
 import {
+  MAX_LOAN_STEPS,
   amortizationSchedule,
   levelPaymentCents,
   loanSummary,
@@ -122,5 +124,19 @@ describe("prêts", () => {
     expect(loanSummary(lisse, "2040-01")).toMatchObject({ monthlyPaymentCents: 908_00, nextChange: null });
     // Prêt soldé.
     expect(loanSummary(lisse, "2046-01")).toMatchObject({ monthlyPaymentCents: 0, monthlyTotalCents: 0, remainingCents: 0, remainingCount: 0 });
+  });
+
+  it("accepts a modular loan with a payment change every year", () => {
+    // 24 paliers d'un an, mensualité en hausse de 10 € par an, puis la dernière année calculée.
+    const steps = Array.from({ length: MAX_LOAN_STEPS }, (_, i) => ({ months: 12, paymentCents: 500_00 + i * 10_00 }));
+    const modulable: LoanTerms = { ...immo, principalCents: 150_000_00, annualRateMilli: 1470, durationMonths: 300, steps };
+    expect(loanInput.safeParse(modulable).success).toBe(true);
+    expect(loanInput.safeParse({ ...modulable, steps: [...steps, { months: 1, paymentCents: 500_00 }] }).success).toBe(false);
+
+    const rows = amortizationSchedule(modulable);
+    expect(rows).toHaveLength(300);
+    expect(rows[12]!.paymentCents).toBe(510_00);
+    expect(rows[287]!.paymentCents).toBe(730_00);
+    expect(rows.at(-1)!.remainingAfterCents).toBe(0);
   });
 });

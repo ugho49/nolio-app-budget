@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ACCOUNT_KINDS } from "../../shared/accounts";
 import { CATEGORIES } from "../../shared/categories";
 import { INTERVALS, MONTH_RE } from "../../shared/month";
-import { stepsMonths } from "../../shared/loans";
+import { MAX_LOAN_STEPS, stepsMonths } from "../../shared/loans";
 import { isValidIsin } from "../../shared/portfolio";
 
 export const monthKey = z.string().regex(MONTH_RE);
@@ -83,7 +83,7 @@ export const loanInput = z
     /** Paliers à mensualité fixée (prêt lissé) ; la mensualité après le dernier palier est calculée. */
     steps: z
       .array(z.object({ months: z.number().int().min(1).max(599), paymentCents: z.number().int().positive().max(100_000_000_00) }))
-      .max(5)
+      .max(MAX_LOAN_STEPS)
       .default([]),
   })
   .refine((l) => stepsMonths(l.steps) < l.durationMonths, {
