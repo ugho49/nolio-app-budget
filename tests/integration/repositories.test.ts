@@ -4,6 +4,7 @@ import { createDb, schema } from "../../worker/db/client";
 import { createRepositories, usersRepository, type Repositories } from "../../worker/repositories";
 import { loadMonth } from "../../worker/services/months.service";
 import { createRecurring, updateRecurring } from "../../worker/services/recurring.service";
+import { createAccount, updateAccount } from "../../worker/services/accounts.service";
 import { currentMonth, shiftMonth } from "../../shared/month";
 
 // Tests contre un vrai Postgres migré (la CI en fournit un) : `DATABASE_URL=… bun run test`.
@@ -22,8 +23,8 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     userIds.push(u.id);
     return createRepositories(db, u.id);
   };
-  const newAccount = (repos: Repositories) =>
-    repos.accounts.create({ name: "Courant", institution: "Banque", kind: "checking", trackDebits: true }, "2026-12-01");
+  const newAccount = async (repos: Repositories) =>
+    (await createAccount(repos, { name: "Courant", institution: "Banque", kind: "checking", trackDebits: true }, "2026-12-01"))!;
 
   beforeAll(async () => {
     alice = await newUser("alice");
@@ -56,6 +57,17 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect((await bob.accounts.listActive()).map((a) => a.id)).not.toContain(account.id);
     expect(await bob.accounts.exists(account.id)).toBe(false);
     expect(await bob.accounts.update(account.id, { name: "Piraté" })).toBeNull();
+    expect(await bob.accounts.get(account.id)).toBeNull();
+    // Établissements : invisibles et inutilisables pour un autre utilisateur.
+    expect((await bob.institutions.list()).map((i) => i.id)).not.toContain(account.institutionId);
+    expect(await bob.institutions.get(account.institutionId)).toBeNull();
+    expect(await bob.institutions.update(account.institutionId, { name: "Piraté" })).toBeNull();
+    const bobAccount = await newAccount(bob);
+    expect(bobAccount.institutionId).not.toBe(account.institutionId);
+    expect(await bob.accounts.update(bobAccount.id, { institutionId: account.institutionId })).toBeNull();
+    expect(
+      await bob.accounts.create({ name: "X", institutionId: account.institutionId, kind: "checking" }, "2026-12-01"),
+    ).toBeNull();
     expect(await bob.accounts.updateBalance(account.id, 1, "2026-12-01")).toBeNull();
     expect(await bob.accounts.archive(account.id)).toBe(false);
     expect(await bob.accounts.listSnapshots()).toEqual([]);
@@ -126,10 +138,11 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect(updated?.note).toBe("Abonnement Premium");
 
     // Supprimer l'icône fait repasser comptes, modèles et lignes à l'icône automatique.
-    await alice.accounts.update(account.id, { iconId: icon.id });
+    await alice.institutions.update(account.institutionId, { iconId: icon.id });
+    expect((await alice.accounts.get(account.id))?.institutionIconId).toBe(icon.id);
     expect(await alice.icons.delete(icon.id)).toBe(true);
     expect((await alice.recurring.get(template!.id))?.iconId).toBeNull();
-    expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.iconId).toBeNull();
+    expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.institutionIconId).toBeNull();
   });
 
   it("opens months with a quarterly template only where it falls", async () => {
@@ -195,5 +208,27 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     // Les mois suivants héritent du choix « pas de logo ».
     const next = (await loadMonth(repos, shiftMonth(thisMonth, 1), TZ)).entries.filter((e) => e.recurringId === template!.id);
     expect(next.map((e) => e.brandIcon)).toEqual([false]);
+  });
+
+  it("shares an institution between accounts, case-insensitively, and moves an account to another one", async () => {
+    const repos = await newUser("institutions");
+    const a = (await createAccount(repos, { name: "Courant", institution: "Crédit Mutuel", kind: "checking" }, "2026-12-01"))!;
+    const b = (await createAccount(repos, { name: "Commun", institution: " crédit mutuel ", kind: "joint" }, "2026-12-01"))!;
+    expect(b.institutionId).toBe(a.institutionId);
+    expect(b.institutionName).toBe("Crédit Mutuel");
+
+    // L'icône et le nom de l'établissement valent pour tous ses comptes.
+    const icon = await repos.icons.create({ contentType: "image/png", sizeBytes: 10 });
+    await repos.institutions.update(a.institutionId, { name: "CM", iconId: icon.id });
+    const views = await repos.accounts.listActive();
+    expect(views.map((v) => [v.institutionName, v.institutionIconId])).toEqual([
+      ["CM", icon.id],
+      ["CM", icon.id],
+    ]);
+
+    const moved = (await updateAccount(repos, b.id, { institution: "Revolut" }))!;
+    expect(moved.institutionId).not.toBe(a.institutionId);
+    expect(moved.institutionName).toBe("Revolut");
+    expect((await repos.institutions.list()).map((i) => i.name).sort()).toEqual(["CM", "Revolut"]);
   });
 });

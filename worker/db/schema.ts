@@ -59,6 +59,21 @@ export const icons = pgTable(
 /** Icône perso facultative ; sans elle, l'UI devine la marque (banque, marchand) ou prend la catégorie. */
 const iconId = () => uuid("icon_id").references(() => icons.id, { onDelete: "set null" });
 
+/** Établissement (banque, courtier…) qui regroupe des comptes ; porte le nom et l'icône affichés une seule fois. */
+export const institutions = pgTable(
+  "institutions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    iconId: iconId(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("institutions_user_name_uq").on(t.userId, t.name)],
+);
+
 /** false = ne pas deviner de logo (marque mal reconnue) : on affiche l'icône de la catégorie. */
 const brandIcon = () => boolean("brand_icon").notNull().default(true);
 
@@ -70,7 +85,9 @@ export const accounts = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    institution: text("institution").notNull(),
+    institutionId: uuid("institution_id")
+      .notNull()
+      .references(() => institutions.id, { onDelete: "restrict" }),
     /** checking | savings | life_insurance | pea | brokerage | crypto | real_estate | loan | other */
     kind: text("kind").notNull(),
     /** Pour un prêt : capital restant dû, en positif. */
@@ -79,7 +96,6 @@ export const accounts = pgTable(
     /** Compte avec suivi mensuel des prélèvements (l'ancienne note Keep). */
     trackDebits: boolean("track_debits").notNull().default(false),
     color: text("color"),
-    iconId: iconId(),
     position: integer("position").notNull().default(0),
     /** Réservé à une future synchro par agrégateur bancaire (Powens, Tink...). */
     externalProvider: text("external_provider"),
@@ -87,7 +103,7 @@ export const accounts = pgTable(
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("accounts_user_idx").on(t.userId)],
+  (t) => [index("accounts_user_idx").on(t.userId), index("accounts_institution_idx").on(t.institutionId)],
 );
 
 export const balanceSnapshots = pgTable(

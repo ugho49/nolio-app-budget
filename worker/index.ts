@@ -7,6 +7,7 @@ import { authRoutes, requireUser } from "./auth";
 import { accountRoutes, recurringRoutes } from "./routes/accounts";
 import { entryRoutes, monthRoutes } from "./routes/months";
 import { iconRoutes } from "./routes/icons";
+import { institutionRoutes } from "./routes/institutions";
 import { networthRoutes } from "./routes/networth";
 
 const api = new Hono<AppEnv>()
@@ -26,6 +27,7 @@ const api = new Hono<AppEnv>()
     return c.json({ id, email, name, avatarUrl });
   })
   .route("/accounts", accountRoutes)
+  .route("/institutions", institutionRoutes)
   .route("/recurring", recurringRoutes)
   .route("/months", monthRoutes)
   .route("/entries", entryRoutes)

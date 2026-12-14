@@ -1,32 +1,34 @@
-import { type SQL, and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { type SQL, and, asc, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { schema, type Db } from "../db/client";
 import type { AccountKind } from "../../shared/accounts";
 import type { Account } from "../../shared/types";
 
 export type AccountRow = typeof schema.accounts.$inferSelect;
+/** Un compte avec le nom et l'icône de son établissement. */
+export type AccountView = AccountRow & { institutionName: string; institutionIconId: string | null };
 export type NewAccount = {
   name: string;
-  institution: string;
+  institutionId: string;
   kind: AccountKind;
   balanceCents?: number;
   trackDebits?: boolean;
   color?: string | null;
-  iconId?: string | null;
   position?: number;
 };
 export type AccountPatch = Partial<Omit<NewAccount, "balanceCents">>;
 
-export function toAccount(a: AccountRow): Account {
+export function toAccount(a: AccountView): Account {
   return {
     id: a.id,
     name: a.name,
-    institution: a.institution,
+    institutionId: a.institutionId,
+    institution: a.institutionName,
+    institutionIconId: a.institutionIconId,
     kind: a.kind as AccountKind,
     balanceCents: a.balanceCents,
     balanceUpdatedAt: a.balanceUpdatedAt?.toISOString() ?? null,
     trackDebits: a.trackDebits,
     color: a.color,
-    iconId: a.iconId,
     position: a.position,
   };
 }
@@ -38,6 +40,27 @@ export function accountsRepository(db: Db, userId: string) {
   const active = (extra?: SQL) =>
     and(eq(schema.accounts.userId, userId), isNull(schema.accounts.archivedAt), extra);
   const ordered = [asc(schema.accounts.position), asc(schema.accounts.createdAt)];
+  const withInstitution = () =>
+    db
+      .select({
+        ...getTableColumns(schema.accounts),
+        institutionName: schema.institutions.name,
+        institutionIconId: schema.institutions.iconId,
+      })
+      .from(schema.accounts)
+      .innerJoin(schema.institutions, eq(schema.institutions.id, schema.accounts.institutionId));
+  const get = async (id: string): Promise<AccountView | null> => {
+    const [row] = await withInstitution().where(own(id));
+    return row ?? null;
+  };
+  /** L'établissement visé doit appartenir à l'utilisateur. */
+  const ownsInstitution = async (institutionId: string) => {
+    const rows = await db
+      .select({ id: schema.institutions.id })
+      .from(schema.institutions)
+      .where(and(eq(schema.institutions.id, institutionId), eq(schema.institutions.userId, userId)));
+    return rows.length > 0;
+  };
 
   const snapshot = async (accountId: string, date: string, balanceCents: number) => {
     await db
@@ -50,23 +73,26 @@ export function accountsRepository(db: Db, userId: string) {
   };
 
   return {
-    listActive(): Promise<AccountRow[]> {
-      return db.select().from(schema.accounts).where(active()).orderBy(...ordered);
+    listActive(): Promise<AccountView[]> {
+      return withInstitution().where(active()).orderBy(...ordered);
     },
     /** Comptes affichés dans l'onglet Mois. */
-    listTracked(): Promise<AccountRow[]> {
-      return db
-        .select()
-        .from(schema.accounts)
+    listTracked(): Promise<AccountView[]> {
+      return withInstitution()
         .where(active(eq(schema.accounts.trackDebits, true)))
         .orderBy(...ordered);
     },
+    get,
     async exists(id: string) {
       const rows = await db.select({ id: schema.accounts.id }).from(schema.accounts).where(own(id));
       return rows.length > 0;
     },
-    /** Crée le compte ; un solde initial est daté du jour et entre dans l'historique. */
-    async create(input: NewAccount, today: string): Promise<AccountRow> {
+    /**
+     * Crée le compte ; un solde initial est daté du jour et entre dans l'historique.
+     * null si l'établissement n'est pas à l'utilisateur.
+     */
+    async create(input: NewAccount, today: string): Promise<AccountView | null> {
+      if (!(await ownsInstitution(input.institutionId))) return null;
       // Sans position explicite, le nouveau compte se range après les autres.
       const position =
         input.position ??
@@ -87,14 +113,15 @@ export function accountsRepository(db: Db, userId: string) {
         })
         .returning();
       if (input.balanceCents !== undefined) await snapshot(account.id, today, input.balanceCents);
-      return account;
+      return get(account.id);
     },
-    async update(id: string, patch: AccountPatch): Promise<AccountRow | null> {
-      const [account] = await db.update(schema.accounts).set(patch).where(own(id)).returning();
-      return account ?? null;
+    async update(id: string, patch: AccountPatch): Promise<AccountView | null> {
+      if (patch.institutionId !== undefined && !(await ownsInstitution(patch.institutionId))) return null;
+      const [account] = await db.update(schema.accounts).set(patch).where(own(id)).returning({ id: schema.accounts.id });
+      return account ? get(account.id) : null;
     },
     /** Nouveau solde : met à jour le compte et le point du jour dans l'historique. */
-    async updateBalance(id: string, balanceCents: number, today: string): Promise<AccountRow | null> {
+    async updateBalance(id: string, balanceCents: number, today: string): Promise<AccountView | null> {
       const [account] = await db
         .update(schema.accounts)
         .set({ balanceCents, balanceUpdatedAt: new Date() })
@@ -102,7 +129,7 @@ export function accountsRepository(db: Db, userId: string) {
         .returning();
       if (!account) return null;
       await snapshot(account.id, today, balanceCents);
-      return account;
+      return get(account.id);
     },
     /**
      * Range les comptes dans l'ordre donné (positions 0, 1, 2…). Les ids inconnus ou d'un autre

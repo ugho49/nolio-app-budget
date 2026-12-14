@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AppEnv } from "../env";
 import { currentMonth } from "../../shared/month";
 import { toAccount, toEntry, toRecurring } from "../repositories";
+import { createAccount, updateAccount } from "../services/accounts.service";
 import { importKeepNote } from "../services/keep-import.service";
 import { createRecurring, deleteRecurring, updateRecurring } from "../services/recurring.service";
 import { parseBody, todayIn } from "../util";
@@ -15,9 +16,8 @@ export const accountRoutes = new Hono<AppEnv>()
   .get("/", async (c) => c.json((await c.var.repos.accounts.listActive()).map(toAccount)))
   .post("/", async (c) => {
     const input = await parseBody(c, accountInput);
-    await assertOwnIcon(c, input.iconId);
-    const account = await c.var.repos.accounts.create(input, todayIn(c.var.user.timeZone));
-    return c.json(toAccount(account), 201);
+    const account = await createAccount(c.var.repos, input, todayIn(c.var.user.timeZone));
+    return account ? c.json(toAccount(account), 201) : c.json(notFound, 404);
   })
   .put("/order", async (c) => {
     const { ids } = await parseBody(c, accountOrder);
@@ -26,8 +26,7 @@ export const accountRoutes = new Hono<AppEnv>()
   })
   .patch("/:id", async (c) => {
     const patch = await parseBody(c, accountPatch);
-    await assertOwnIcon(c, patch.iconId);
-    const account = await c.var.repos.accounts.update(c.req.param("id"), patch);
+    const account = await updateAccount(c.var.repos, c.req.param("id"), patch);
     return account ? c.json(toAccount(account)) : c.json(notFound, 404);
   })
   .put("/:id/balance", async (c) => {

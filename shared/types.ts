@@ -3,17 +3,27 @@ import type { Category } from "./categories";
 
 export type User = { id: string; email: string; name: string | null; avatarUrl: string | null };
 
+/** Établissement (banque…) : son nom et son icône valent pour tous ses comptes. */
+export type Institution = {
+  id: string;
+  name: string;
+  /** Icône envoyée par l'utilisateur (sinon logo deviné à partir du nom). */
+  iconId: string | null;
+};
+
 export type Account = {
   id: string;
   name: string;
+  institutionId: string;
+  /** Nom de l'établissement. */
   institution: string;
+  /** Icône perso de l'établissement. */
+  institutionIconId: string | null;
   kind: AccountKind;
   balanceCents: number;
   balanceUpdatedAt: string | null;
   trackDebits: boolean;
   color: string | null;
-  /** Icône envoyée par l'utilisateur (sinon icône devinée). */
-  iconId: string | null;
   position: number;
 };
 

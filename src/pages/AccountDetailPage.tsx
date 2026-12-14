@@ -98,7 +98,7 @@ export function AccountDetailPage() {
       <section className="card p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <AccountIcon institution={account.institution} kind={account.kind} iconId={account.iconId} />
+            <AccountIcon institution={account.institution} kind={account.kind} iconId={account.institutionIconId} />
             <div className="min-w-0">
               <div className="truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
               <h1 className="truncate text-xl font-semibold">{account.name}</h1>
