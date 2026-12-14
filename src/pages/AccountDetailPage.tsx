@@ -4,17 +4,18 @@ import { useMutation } from "@tanstack/react-query";
 import { ChevronLeft, ClipboardPaste, Pencil, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import { createDebit, entryToForm, scheduleText, updateEntry } from "../lib/debits";
-import { useAccounts, useInvalidateAll, useRecurring, useUpcoming } from "../lib/queries";
+import { useAccounts, useInvalidateAll, useLoan, useRecurring, useUpcoming } from "../lib/queries";
 import { ACCOUNT_KIND_LABELS, type AccountKind } from "../../shared/accounts";
 import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
-import { currentMonth, effectiveDay, INTERVAL_LABELS, monthShortLabel, nextOccurrence } from "../../shared/month";
+import { currentMonth, effectiveDay, INTERVAL_LABELS, monthLabel, monthShortLabel, nextOccurrence } from "../../shared/month";
+import { loanSummary, type LoanTerms } from "../../shared/loans";
 import type { MonthEntry, RecurringDebit } from "../../shared/types";
 import { AccountIcon } from "../components/BrandIcon";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
-import { AccountForm, BalanceForm, DebitForm, type AccountFormValue, type DebitFormValue } from "../components/forms";
+import { AccountForm, BalanceForm, DebitForm, LoanForm, type AccountFormValue, type DebitFormValue } from "../components/forms";
 
 export function AccountDetailPage() {
   const { id = "" } = useParams();
@@ -23,7 +24,7 @@ export function AccountDetailPage() {
   const recurring = useRecurring(id);
   const upcoming = useUpcoming(id);
   const invalidate = useInvalidateAll();
-  const [sheet, setSheet] = useState<"edit" | "balance" | "add-recurring" | "add-one-off" | "import" | null>(null);
+  const [sheet, setSheet] = useState<"edit" | "balance" | "loan" | "add-recurring" | "add-one-off" | "import" | null>(null);
   const [editingDebit, setEditingDebit] = useState<RecurringDebit | null>(null);
   const [editingEntry, setEditingEntry] = useState<MonthEntry | null>(null);
   const close = () => {
@@ -49,6 +50,14 @@ export function AccountDetailPage() {
   });
   const saveBalance = useMutation({
     mutationFn: (cents: number) => api(`/accounts/${id}/balance`, { method: "PUT", json: { balanceCents: cents } }),
+    onSuccess: done,
+  });
+  const saveLoan = useMutation({
+    mutationFn: (terms: LoanTerms) => api(`/accounts/${id}/loan`, { method: "PUT", json: terms }),
+    onSuccess: done,
+  });
+  const deleteLoan = useMutation({
+    mutationFn: () => api(`/accounts/${id}/loan`, { method: "DELETE" }),
     onSuccess: done,
   });
   const addDebit = useMutation({
@@ -81,6 +90,7 @@ export function AccountDetailPage() {
   });
 
   const account = accounts.data?.find((a) => a.id === id);
+  const loan = useLoan(id, account?.kind === "loan");
   if (accounts.isPending) return <div className="card mt-2 h-40 animate-pulse" />;
   if (!account) return <p className="p-4">Compte introuvable.</p>;
 
@@ -110,16 +120,25 @@ export function AccountDetailPage() {
             <Pencil className="size-4" />
           </button>
         </div>
-        <button className="mt-4 w-full rounded-2xl bg-mint-50 p-4 text-left" onClick={() => setSheet("balance")}>
+        <button
+          className="mt-4 w-full rounded-2xl bg-mint-50 p-4 text-left"
+          onClick={() => setSheet(loan.data ? "loan" : "balance")}
+        >
           <div className="text-sm text-ink-muted">{account.kind === "loan" ? "Capital restant dû" : "Solde"}</div>
           <Money cents={account.balanceCents} className="text-2xl font-semibold" />
           <div className="text-xs text-ink-muted">
-            {account.balanceUpdatedAt
+            {loan.data
+              ? "Calculé chaque mois à partir du tableau d'amortissement"
+              : account.balanceUpdatedAt
               ? `Mis à jour le ${new Date(account.balanceUpdatedAt).toLocaleDateString("fr-FR")} · toucher pour modifier`
               : "Toucher pour saisir le solde"}
           </div>
         </button>
       </section>
+
+      {account.kind === "loan" && !loan.isPending && (
+        <LoanCard terms={loan.data ?? null} onEdit={() => setSheet("loan")} />
+      )}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {account.trackDebits ? (
@@ -242,6 +261,14 @@ export function AccountDetailPage() {
       <Sheet open={sheet === "balance"} onClose={close} title="Mettre à jour le solde">
         <BalanceForm account={account} pending={saveBalance.isPending} onSubmit={(c) => saveBalance.mutate(c)} />
       </Sheet>
+      <Sheet open={sheet === "loan"} onClose={close} title="Caractéristiques du prêt">
+        <LoanForm
+          initial={loan.data}
+          pending={saveLoan.isPending || deleteLoan.isPending}
+          onSubmit={(t) => saveLoan.mutate(t)}
+          onDelete={loan.data ? () => deleteLoan.mutate() : undefined}
+        />
+      </Sheet>
       <Sheet open={sheet === "add-recurring"} onClose={close} title="Nouveau prélèvement récurrent">
         <DebitForm
           mode="recurring"
@@ -296,6 +323,71 @@ export function AccountDetailPage() {
         <KeepImport accountId={id} onDone={done} />
       </Sheet>
     </div>
+  );
+}
+
+/** Résumé d'un prêt renseigné, ou invitation à le renseigner pour ne plus saisir le capital restant dû à la main. */
+function LoanCard({ terms, onEdit }: { terms: LoanTerms | null; onEdit: () => void }) {
+  if (!terms) {
+    return (
+      <section className="card p-5">
+        <h2 className="font-semibold">Calcul automatique</h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          Renseigne le capital emprunté, le taux, la durée et la première échéance : Nolio calcule le capital restant dû
+          chaque mois, sans synchro bancaire.
+        </p>
+        <button className="btn-soft mt-3 px-4 py-2 text-sm" onClick={onEdit}>
+          <Plus className="size-4" /> Renseigner le prêt
+        </button>
+      </section>
+    );
+  }
+  const s = loanSummary(terms, currentMonth());
+  const repaid = Math.round(((terms.principalCents - s.remainingCents) / terms.principalCents) * 100);
+  return (
+    <section className="card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Prêt</h2>
+          <p className="text-sm text-ink-muted">
+            {formatCents(terms.principalCents, { round: true })} à{" "}
+            {(terms.annualRateMilli / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} % sur{" "}
+            {terms.durationMonths % 12 === 0 ? `${terms.durationMonths / 12} ans` : `${terms.durationMonths} mois`}
+          </p>
+        </div>
+        <button className="btn-ghost p-2" onClick={onEdit} aria-label="Modifier le prêt">
+          <Pencil className="size-4" />
+        </button>
+      </div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-mint-50">
+        <div className="h-full rounded-full bg-mint" style={{ width: `${repaid}%` }} />
+      </div>
+      <p className="mt-1 text-xs text-ink-muted">{repaid} % du capital remboursé</p>
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        <div>
+          <dt className="text-ink-muted">Mensualité</dt>
+          <dd className="font-semibold tabular">{formatCents(s.monthlyTotalCents)}</dd>
+          {terms.insuranceCents > 0 && (
+            <dd className="text-xs text-ink-muted">dont {formatCents(terms.insuranceCents)} d'assurance</dd>
+          )}
+        </div>
+        <div>
+          <dt className="text-ink-muted">Échéances restantes</dt>
+          <dd className="font-semibold tabular">
+            {s.remainingCount} / {terms.durationMonths}
+          </dd>
+          <dd className="text-xs text-ink-muted">dernière en {monthLabel(s.endMonth).toLowerCase()}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-muted">Intérêts restant à payer</dt>
+          <dd className="font-semibold tabular">{formatCents(s.remainingInterestCents, { round: true })}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-muted">Coût total des intérêts</dt>
+          <dd className="font-semibold tabular">{formatCents(s.totalInterestCents, { round: true })}</dd>
+        </div>
+      </dl>
+    </section>
   );
 }
 

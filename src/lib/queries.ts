@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Account, Institution, MonthEntry, MonthView, NetWorthView, RecurringDebit, User } from "../../shared/types";
+import type { Account, Institution, LoanTerms, MonthEntry, MonthView, NetWorthView, RecurringDebit, User } from "../../shared/types";
 
 export const qk = {
   me: ["me"] as const,
@@ -10,6 +10,7 @@ export const qk = {
   recurring: (accountId: string) => ["recurring", accountId] as const,
   upcoming: (accountId: string) => ["upcoming", accountId] as const,
   networth: ["networth"] as const,
+  loan: (accountId: string) => ["loan", accountId] as const,
 };
 
 export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => api<User>("/me"), retry: false });
@@ -25,6 +26,10 @@ export const useRecurring = (accountId: string) =>
 export const useUpcoming = (accountId: string) =>
   useQuery({ queryKey: qk.upcoming(accountId), queryFn: () => api<MonthEntry[]>(`/accounts/${accountId}/upcoming`) });
 
+/** Caractéristiques d'un prêt (null tant qu'elles ne sont pas renseignées). */
+export const useLoan = (accountId: string, enabled: boolean) =>
+  useQuery({ queryKey: qk.loan(accountId), queryFn: () => api<LoanTerms | null>(`/accounts/${accountId}/loan`), enabled });
+
 /** Invalide tout ce qui dépend des comptes / prélèvements après une écriture. */
 export function useInvalidateAll() {
   const qc = useQueryClient();
@@ -36,6 +41,7 @@ export function useInvalidateAll() {
       qc.invalidateQueries({ queryKey: ["recurring"] }),
       qc.invalidateQueries({ queryKey: ["upcoming"] }),
       qc.invalidateQueries({ queryKey: qk.networth }),
+      qc.invalidateQueries({ queryKey: ["loan"] }),
     ]);
 }
 

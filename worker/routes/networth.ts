@@ -3,9 +3,14 @@ import type { AppEnv } from "../env";
 import { signedBalance, type AccountKind } from "../../shared/accounts";
 import { netWorthHistory } from "../../shared/networth";
 import { toAccount } from "../repositories";
+import { refreshLoanBalances } from "../services/loans.service";
+import { currentMonth } from "../../shared/month";
+import { todayIn } from "../util";
 
 export const networthRoutes = new Hono<AppEnv>().get("/", async (c) => {
   const { accounts: repo } = c.var.repos;
+  const tz = c.var.user.timeZone;
+  await refreshLoanBalances(c.var.repos, currentMonth(tz), todayIn(tz));
   const [accounts, snapshots] = await Promise.all([repo.listActive(), repo.listSnapshots()]);
   let assets = 0;
   let debts = 0;

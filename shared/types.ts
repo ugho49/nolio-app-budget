@@ -71,3 +71,5 @@ export type NetWorthView = {
   accounts: Account[];
   history: { date: string; totalCents: number }[];
 };
+
+export type { LoanTerms } from "./loans";

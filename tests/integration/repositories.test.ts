@@ -5,6 +5,8 @@ import { createRepositories, usersRepository, type Repositories } from "../../wo
 import { loadMonth } from "../../worker/services/months.service";
 import { createRecurring, updateRecurring } from "../../worker/services/recurring.service";
 import { createAccount, updateAccount } from "../../worker/services/accounts.service";
+import { refreshLoanBalances, saveLoanTerms } from "../../worker/services/loans.service";
+import { remainingAfter } from "../../shared/loans";
 import { currentMonth, shiftMonth } from "../../shared/month";
 
 // Tests contre un vrai Postgres migré (la CI en fournit un) : `DATABASE_URL=… bun run test`.
@@ -256,5 +258,28 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect(moved.institutionId).not.toBe(a.institutionId);
     expect(moved.institutionName).toBe("Revolut");
     expect((await repos.institutions.list()).map((i) => i.name).sort()).toEqual(["CM", "Revolut"]);
+  });
+
+  it("computes a loan's remaining capital from its terms, only for the owner's loan accounts", async () => {
+    const repos = await newUser("loan");
+    const other = await newUser("loan-other");
+    const loan = (await createAccount(repos, { name: "Prêt immo", institution: "CM", kind: "loan" }, "2026-12-01"))!;
+    const checking = await newAccount(repos);
+    const terms = { principalCents: 200_000_00, annualRateMilli: 3450, durationMonths: 240, startMonth: "2024-01", insuranceCents: 0 };
+
+    // Pas sur un compte qui n'est pas un prêt, ni sur le prêt d'un autre.
+    expect(await repos.loans.save(checking.id, terms)).toBeNull();
+    expect(await saveLoanTerms(other, loan.id, terms, "2026-12", "2026-12-14")).toBeNull();
+
+    expect(await saveLoanTerms(repos, loan.id, terms, "2026-12", "2026-12-14")).toMatchObject(terms);
+    expect((await repos.accounts.get(loan.id))!.balanceCents).toBe(remainingAfter(terms, 36));
+    expect(await other.loans.get(loan.id)).toBeNull();
+    expect(await other.loans.listActive()).toEqual([]);
+    expect(await other.loans.delete(loan.id)).toBe(false);
+
+    // Le mois suivant, une échéance de plus est passée.
+    await refreshLoanBalances(repos, "2027-01", "2027-01-02");
+    expect((await repos.accounts.get(loan.id))!.balanceCents).toBe(remainingAfter(terms, 37));
+    expect(await repos.loans.delete(loan.id)).toBe(true);
   });
 });
