@@ -61,6 +61,10 @@ describe("categories", () => {
     expect(guessCategory("EDF")).toBe("energie");
     expect(guessCategory("MAAF auto")).toBe("assurance");
     expect(guessCategory("Péages")).toBe("transport");
+    expect(guessCategory("Sosh Fibre")).toBe("internet");
+    expect(guessCategory("Livebox")).toBe("internet");
+    expect(guessCategory("Sosh Portable")).toBe("telephonie");
+    expect(guessCategory("Orange")).toBe("telephonie");
     expect(guessCategory("Truc")).toBe("autre");
     expect(guessCategory("Basic Fit")).toBe("sport");
     expect(guessCategory("Club de padel")).toBe("sport");

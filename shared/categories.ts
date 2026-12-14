@@ -8,6 +8,7 @@ export const CATEGORIES = [
   "transport",
   "abonnements",
   "telephonie",
+  "internet",
   "energie",
   "assurance",
   "sante",
@@ -38,7 +39,8 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   restaurants: "Restaurants",
   transport: "Transport",
   abonnements: "Abonnements",
-  telephonie: "Téléphone & internet",
+  telephonie: "Téléphonie",
+  internet: "Internet",
   energie: "Énergie",
   assurance: "Assurance",
   sante: "Santé",
@@ -66,7 +68,9 @@ const KEYWORDS: [Category, RegExp][] = [
   ["charges", /\b(charges?|syndic|copro|copropri[eé]t[eé]|foncia|nexity|citya|ordures|teom)\b/i],
   ["logement", /\b(loyer|cr[eé]dit immo|pr[eê]t immo|immo)\b/i],
   ["credit", /\b(pr[eê]t|cr[eé]dit(?! (mutuel|agricole|du nord|lyonnais|coop[eé]ratif))|emprunt|cofidis|cetelem|sofinco|leasing|loa|lld)\b/i],
-  ["telephonie", /\b(orange|free|sfr|bouygues|sosh|red|box|forfait|mobile|internet|fibre)\b/i],
+  // Box et fibre avant les opérateurs : « Sosh Fibre » est de l'internet, « Sosh Portable » de la téléphonie.
+  ["internet", /\b(internet|fibre|box|livebox|freebox|bbox|adsl|vdsl|starlink|wifi)\b/i],
+  ["telephonie", /\b(orange|free|sfr|bouygues|sosh|red|forfait|mobile|portable|t[ée]l[ée]phone|t[ée]l[ée]phonie)\b/i],
   ["abonnements", /\b(netflix|spotify|disney|deezer|canal|youtube|icloud|google one|prime|apple|chat ?gpt|claude|abonnement|abo)\b/i],
   ["energie", /\b(edf|engie|total ?energies|gaz|[ée]lectricit[ée]|eau|veolia|suez)\b/i],
   ["assurance", /\b(assurance|maaf|axa|macif|maif|matmut|allianz|mutuelle|groupama|generali|alan)\b/i],
@@ -92,7 +96,7 @@ const KEYWORDS: [Category, RegExp][] = [
 /** Une ligne de cette catégorie déplace de l'argent entre deux comptes de l'utilisateur : ce n'est pas une dépense. */
 export const isTransfer = (category: string) => category === "virement";
 
-/** Devine une catégorie à partir du libellé ("Orange" -> téléphone & internet, "Revolut" -> virement interne). */
+/** Devine une catégorie à partir du libellé ("Orange" -> téléphonie, "Revolut" -> virement interne). */
 export function guessCategory(label: string): Category {
   for (const [cat, re] of KEYWORDS) if (re.test(label)) return cat;
   // Un libellé qui n'est qu'un nom de banque (« Revolut ») est presque toujours un virement vers un autre compte.

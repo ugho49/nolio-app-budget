@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   UtensilsCrossed,
+  Wifi,
   Zap,
 } from "lucide-react";
 import type { Category } from "../../shared/categories";
@@ -37,6 +38,7 @@ const ICONS: Record<Category, typeof Home> = {
   transport: Car,
   abonnements: Repeat,
   telephonie: Smartphone,
+  internet: Wifi,
   energie: Zap,
   assurance: ShieldCheck,
   sante: HeartPulse,
