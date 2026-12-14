@@ -41,6 +41,24 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+/** Icône envoyée par l'utilisateur ; l'image elle-même est dans R2 (clé `icons/<userId>/<id>`). */
+export const icons = pgTable(
+  "icons",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("icons_user_idx").on(t.userId)],
+);
+
+/** Icône perso facultative ; sans elle, l'UI devine la marque (banque, marchand) ou prend la catégorie. */
+const iconId = () => uuid("icon_id").references(() => icons.id, { onDelete: "set null" });
+
 export const accounts = pgTable(
   "accounts",
   {
@@ -58,6 +76,7 @@ export const accounts = pgTable(
     /** Compte avec suivi mensuel des prélèvements (l'ancienne note Keep). */
     trackDebits: boolean("track_debits").notNull().default(false),
     color: text("color"),
+    iconId: iconId(),
     position: integer("position").notNull().default(0),
     /** Réservé à une future synchro par agrégateur bancaire (Powens, Tink...). */
     externalProvider: text("external_provider"),
@@ -100,6 +119,7 @@ export const recurringDebits = pgTable(
     lastDay: boolean("last_day").notNull().default(false),
     amountCents: cents("amount_cents").notNull(),
     category: text("category").notNull().default("autre"),
+    iconId: iconId(),
     /** 1 = tous les mois, 3 = tous les trimestres, 12 = tous les ans... */
     intervalMonths: smallint("interval_months").notNull().default(1),
     /** Mois de la première échéance (YYYY-MM). */
@@ -143,6 +163,7 @@ export const monthEntries = pgTable(
     lastDay: boolean("last_day").notNull().default(false),
     amountCents: cents("amount_cents").notNull(),
     category: text("category").notNull().default("autre"),
+    iconId: iconId(),
     /** recurring | one_off */
     kind: text("kind").notNull(),
     doneAt: timestamp("done_at", { withTimezone: true }),

@@ -6,6 +6,7 @@ import { toAccount, toEntry, toRecurring } from "../repositories";
 import { importKeepNote } from "../services/keep-import.service";
 import { createRecurring, deleteRecurring, updateRecurring } from "../services/recurring.service";
 import { parseBody, todayIn } from "../util";
+import { assertOwnIcon } from "./icons";
 import { accountInput, accountPatch, recurringInput, recurringPatch } from "./validation";
 
 const notFound = { error: "not_found" } as const;
@@ -14,11 +15,14 @@ export const accountRoutes = new Hono<AppEnv>()
   .get("/", async (c) => c.json((await c.var.repos.accounts.listActive()).map(toAccount)))
   .post("/", async (c) => {
     const input = await parseBody(c, accountInput);
+    await assertOwnIcon(c, input.iconId);
     const account = await c.var.repos.accounts.create(input, todayIn(c.var.user.timeZone));
     return c.json(toAccount(account), 201);
   })
   .patch("/:id", async (c) => {
-    const account = await c.var.repos.accounts.update(c.req.param("id"), await parseBody(c, accountPatch));
+    const patch = await parseBody(c, accountPatch);
+    await assertOwnIcon(c, patch.iconId);
+    const account = await c.var.repos.accounts.update(c.req.param("id"), patch);
     return account ? c.json(toAccount(account)) : c.json(notFound, 404);
   })
   .put("/:id/balance", async (c) => {
@@ -40,6 +44,7 @@ export const accountRoutes = new Hono<AppEnv>()
   })
   .post("/:id/recurring", async (c) => {
     const input = await parseBody(c, recurringInput);
+    await assertOwnIcon(c, input.iconId);
     const template = await createRecurring(c.var.repos, c.req.param("id"), input, c.var.user.timeZone);
     return template ? c.json(toRecurring(template), 201) : c.json(notFound, 404);
   })
@@ -52,6 +57,7 @@ export const accountRoutes = new Hono<AppEnv>()
 export const recurringRoutes = new Hono<AppEnv>()
   .patch("/:id", async (c) => {
     const input = await parseBody(c, recurringPatch);
+    await assertOwnIcon(c, input.iconId);
     const template = await updateRecurring(c.var.repos, c.req.param("id"), input, c.var.user.timeZone);
     return template ? c.json(toRecurring(template)) : c.json(notFound, 404);
   })

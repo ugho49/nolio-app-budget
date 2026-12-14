@@ -13,6 +13,7 @@ export type NewOneOff = {
   lastDay?: boolean;
   amountCents: number;
   category: Category;
+  iconId?: string | null;
   done?: boolean;
 };
 export type EntryPatch = Partial<{
@@ -22,9 +23,10 @@ export type EntryPatch = Partial<{
   lastDay: boolean;
   amountCents: number;
   category: Category;
+  iconId: string | null;
   done: boolean;
 }>;
-type TemplateFields = Partial<Pick<RecurringRow, "label" | "dayOfMonth" | "lastDay" | "amountCents" | "category">>;
+type TemplateFields = Partial<Pick<RecurringRow, "label" | "dayOfMonth" | "lastDay" | "amountCents" | "category" | "iconId">>;
 
 export function toEntry(e: EntryRow): MonthEntry {
   return {
@@ -37,6 +39,7 @@ export function toEntry(e: EntryRow): MonthEntry {
     lastDay: e.lastDay,
     amountCents: e.amountCents,
     category: e.category as Category,
+    iconId: e.iconId,
     kind: e.kind as MonthEntry["kind"],
     doneAt: e.doneAt?.toISOString() ?? null,
   };
@@ -139,6 +142,7 @@ export function monthEntriesRepository(db: Db, userId: string) {
               lastDay: tpl.lastDay,
               amountCents: tpl.amountCents,
               category: tpl.category,
+              iconId: tpl.iconId,
               kind: "recurring",
             })),
           ),

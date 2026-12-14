@@ -16,6 +16,13 @@
       "id": "24201e6fc2234103843ba2590664348d",
       "localConnectionString": "postgres://nolio:nolio@localhost:5432/nolio"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ICONS",
+      // Icônes envoyées par les utilisateurs. À créer une fois : `bunx wrangler r2 bucket create nolio-icons`
+      "bucket_name": "nolio-icons"
+    }
   ]
   // Secrets à définir avec `wrangler secret put` (jamais dans ce fichier, le repo est public) :
   //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET

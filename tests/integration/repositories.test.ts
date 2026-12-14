@@ -82,6 +82,33 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect((await alice.entries.listForMonth(thisMonth)).map((e) => e.id)).toContain(entry!.id);
   });
 
+  it("isolates icons and copies a template's icon to its month lines", async () => {
+    const icon = await alice.icons.create({ contentType: "image/webp", sizeBytes: 1234 });
+    expect(alice.icons.objectKey(icon.id)).toContain(icon.id);
+    expect(bob.icons.objectKey(icon.id)).not.toBe(alice.icons.objectKey(icon.id));
+    expect(await alice.icons.exists(icon.id)).toBe(true);
+    expect(await bob.icons.exists(icon.id)).toBe(false);
+    expect(await bob.icons.get(icon.id)).toBeNull();
+    expect(await bob.icons.delete(icon.id)).toBe(false);
+
+    const account = await newAccount(alice);
+    const template = await createRecurring(
+      alice,
+      account.id,
+      { label: "Netflix", dayOfMonth: 3, amountCents: 1399, category: "abonnements", iconId: icon.id },
+      TZ,
+    );
+    expect(template?.iconId).toBe(icon.id);
+    const { entries } = await loadMonth(alice, thisMonth, TZ);
+    expect(entries.find((e) => e.recurringId === template!.id)?.iconId).toBe(icon.id);
+
+    // Supprimer l'icône fait repasser comptes, modèles et lignes à l'icône automatique.
+    await alice.accounts.update(account.id, { iconId: icon.id });
+    expect(await alice.icons.delete(icon.id)).toBe(true);
+    expect((await alice.recurring.get(template!.id))?.iconId).toBeNull();
+    expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.iconId).toBeNull();
+  });
+
   it("opens months with a quarterly template only where it falls", async () => {
     const repos = await newUser("quarterly");
     const account = await newAccount(repos);

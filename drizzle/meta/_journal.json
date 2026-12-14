@@ -15,6 +15,13 @@
       "when": 1797028048531,
       "tag": "0001_recurrence_et_fin_de_mois",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797244994298,
+      "tag": "0002_icones",
+      "breakpoints": true
     }
   ]
 }

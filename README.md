@@ -13,9 +13,12 @@ PWA perso pour suivre son budget et son patrimoine, pensée pour tourner **gratu
 | Front | React 19 + Vite + Tailwind 4, PWA (`vite-plugin-pwa`) | – |
 | API | Hono sur **Cloudflare Workers** (assets statiques servis par le même Worker) | Free : 100k requêtes/jour |
 | Base | **Postgres sur Neon** (free : 1 Go/projet, 100 h de calcul/mois, mise en veille auto) via **Cloudflare Hyperdrive** | Free : 100k requêtes/jour |
+| Icônes perso | **Cloudflare R2** (bucket `nolio-icons`, images 128 px de quelques Ko) | Free : 10 Go stockés, 1M écritures et 10M lectures/mois, sortie gratuite |
 | ORM | Drizzle (`drizzle/` = migrations SQL) | – |
 | Auth | Google OAuth (code + PKCE) maison, sessions en base, cookie HttpOnly | – |
 | Outils | Bun (install, scripts), Vitest, GitHub Actions | – |
+
+**Icônes** : les banques françaises et marchands courants (Netflix, Orange, EDF…) sont reconnus dans le nom de l'établissement ou le libellé (`shared/brands.ts`) et affichés en pastille à leur couleur, avec le pictogramme [Simple Icons](https://simpleicons.org) (CC0) quand il existe, sinon leurs initiales : aucun logo officiel n'est copié dans le repo. L'utilisateur peut aussi envoyer sa propre image (recadrée en 128 px côté navigateur, PNG/JPEG/WebP uniquement, stockée dans R2).
 
 Les montants sont stockés en **centimes** (entiers). Les prêts sont saisis en capital restant dû (positif) et comptent en négatif dans le patrimoine.
 
@@ -48,6 +51,10 @@ Tout tient dans les offres gratuites : Cloudflare Workers + Hyperdrive, Neon, Go
    bunx wrangler hyperdrive create nolio-db --caching-disabled --connection-string="postgresql://…"
    ```
    `--caching-disabled` évite qu'une lecture serve une donnée vieille de 60 s juste après une modification. Copier l'`id` renvoyé dans `wrangler.jsonc` (`hyperdrive[0].id`) et le commiter (ce n'est pas un secret).
+   Puis le bucket R2 des icônes envoyées par les utilisateurs (activer R2 une fois dans le dashboard Cloudflare, *R2 Object Storage*) :
+   ```bash
+   bunx wrangler r2 bucket create nolio-icons
+   ```
 4. **Premier déploiement** pour obtenir l'URL : `bun run deploy`. Wrangler affiche `https://nolio.<ton-sous-domaine>.workers.dev` (le sous-domaine est demandé la première fois).
 5. **Google OAuth** : dans [Google Cloud Console](https://console.cloud.google.com/) → nouveau projet → *APIs & Services → OAuth consent screen* (type *External*, ajouter ton email en *test user*, ou publier l'app) → *Credentials → Create credentials → OAuth client ID* de type *Web application* avec :
    - origines JS autorisées : `https://nolio.<ton-sous-domaine>.workers.dev`
