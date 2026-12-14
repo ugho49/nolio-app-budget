@@ -1,4 +1,5 @@
 import { useState, type FocusEvent, type ReactNode } from "react";
+import { Plus, X } from "lucide-react";
 import { CATEGORIES, CATEGORY_LABELS, guessCategory, isTransfer, type Category } from "../../shared/categories";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
 import { formatCents, parseAmountToCents } from "../../shared/money";
@@ -634,6 +635,9 @@ export function LoanForm({
   const [startYear, setStartYear] = useState(Number((initial?.startMonth ?? thisMonth).slice(0, 4)));
   const [startMonthNum, setStartMonthNum] = useState(Number((initial?.startMonth ?? thisMonth).slice(5, 7)));
   const [insurance, setInsurance] = useState(initial?.insuranceCents ? centsToInput(initial.insuranceCents) : "");
+  const [steps, setSteps] = useState(
+    (initial?.steps ?? []).map((s) => ({ months: String(s.months), payment: centsToInput(s.paymentCents) })),
+  );
   const errs = useShowErrors();
 
   const principalCents = parseAmountToCents(principal);
@@ -641,15 +645,28 @@ export function LoanForm({
   const durationMonths = (Number(years) || 0) * 12 + (Number(extraMonths) || 0);
   const insuranceCents = insurance.trim() ? parseAmountToCents(insurance) : 0;
   const startMonth = `${startYear}-${String(startMonthNum).padStart(2, "0")}`;
+  const parsedSteps = steps.map((s) => ({ months: Number(s.months) || 0, paymentCents: parseAmountToCents(s.payment) }));
   const errors = {
     principal: principalCents !== null && principalCents > 0 ? null : "Indique le capital emprunté",
     rate: rateMilli !== null && rateMilli <= 30_000 ? null : "Taux invalide (ex. 3,45)",
     duration: durationMonths >= 1 && durationMonths <= 600 ? null : "Indique la durée",
     insurance: insuranceCents !== null && insuranceCents >= 0 ? null : "Montant invalide (ex. 25,50)",
+    steps: parsedSteps.some((s) => s.months < 1 || s.paymentCents === null || s.paymentCents <= 0)
+      ? "Indique la durée et la mensualité de chaque palier"
+      : durationMonths >= 1 && parsedSteps.reduce((n, p) => n + p.months, 0) >= durationMonths
+        ? "Les paliers dépassent la durée du prêt : ne saisis pas le dernier, il est calculé"
+        : null,
   };
   const valid = Object.values(errors).every((e) => !e);
   const terms: LoanTerms | null = valid
-    ? { principalCents: principalCents!, annualRateMilli: rateMilli!, durationMonths, startMonth, insuranceCents: insuranceCents! }
+    ? {
+        principalCents: principalCents!,
+        annualRateMilli: rateMilli!,
+        durationMonths,
+        startMonth,
+        insuranceCents: insuranceCents!,
+        steps: parsedSteps.map((p) => ({ months: p.months, paymentCents: p.paymentCents! })),
+      }
     : null;
   const preview = terms && loanSummary(terms, thisMonth);
   const show = (f: keyof typeof errors) => !!errors[f] && errs.show(f);
@@ -778,6 +795,81 @@ export function LoanForm({
         </div>
         {show("insurance") && <FieldError id="insurance-error">{errors.insurance}</FieldError>}
       </div>
+      <div>
+        <span className="label">
+          Paliers <span className="font-normal">(prêt lissé ou modulable)</span>
+        </span>
+        {steps.length === 0 ? (
+          <p className="text-xs text-ink-muted">
+            Si ta mensualité change en cours de prêt (prêt lissé avec un autre crédit, prêt à paliers), ajoute les paliers
+            de ton tableau d'amortissement.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {steps.map((st, i) => {
+              const from = shiftMonth(startMonth, parsedSteps.slice(0, i).reduce((n, p) => n + p.months, 0));
+              const months = Number(st.months) || 0;
+              return (
+                <div key={i}>
+                  <div className="grid grid-cols-[1fr_1.3fr_auto] gap-2">
+                    <div className="relative">
+                      <input
+                        aria-label={`Nombre d'échéances du palier ${i + 1}`}
+                        className="field pr-12 tabular"
+                        inputMode="numeric"
+                        placeholder="180"
+                        value={st.months}
+                        onChange={(e) =>
+                          setSteps(steps.map((s, j) => (j === i ? { ...s, months: e.target.value.replace(/\D/g, "").slice(0, 3) } : s)))
+                        }
+                      />
+                      <span className="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-ink-muted">mois</span>
+                    </div>
+                    <div className="relative">
+                      <input
+                        aria-label={`Mensualité hors assurance du palier ${i + 1}`}
+                        className="field pr-10 tabular"
+                        inputMode="decimal"
+                        placeholder="Mensualité"
+                        value={st.payment}
+                        onChange={(e) => setSteps(steps.map((s, j) => (j === i ? { ...s, payment: e.target.value } : s)))}
+                      />
+                      <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-ghost p-2"
+                      aria-label={`Supprimer le palier ${i + 1}`}
+                      onClick={() => setSteps(steps.filter((_, j) => j !== i))}
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                  {months > 0 && (
+                    <p className="mt-1 text-xs text-ink-muted">
+                      De {monthLabel(from).toLowerCase()} à {monthLabel(shiftMonth(from, months - 1)).toLowerCase()}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <p className="text-xs text-ink-muted">
+              Mensualités hors assurance. Après le dernier palier, Nolio calcule la mensualité qui solde le prêt à la date
+              prévue.
+            </p>
+          </div>
+        )}
+        {steps.length < 5 && (
+          <button
+            type="button"
+            className="btn-soft mt-2 px-3 py-1.5 text-sm"
+            onClick={() => setSteps([...steps, { months: "", payment: "" }])}
+          >
+            <Plus className="size-4" /> Ajouter un palier
+          </button>
+        )}
+        {steps.length > 0 && errors.steps && errs.show("steps") && <FieldError id="steps-error">{errors.steps}</FieldError>}
+      </div>
       {preview && (
         <div className="rounded-2xl bg-mint-50 p-4 text-sm">
           <div className="flex justify-between">
@@ -787,12 +879,18 @@ export function LoanForm({
               {terms!.insuranceCents > 0 && <span className="font-normal text-ink-muted"> dont {formatCents(terms!.insuranceCents)} d'assurance</span>}
             </span>
           </div>
+          {preview.nextChange && (
+            <div className="mt-1 flex justify-between">
+              <span className="text-ink-muted">À partir de {monthLabel(preview.nextChange.month).toLowerCase()}</span>
+              <span className="font-semibold tabular">{formatCents(preview.nextChange.paymentCents + terms!.insuranceCents)}</span>
+            </div>
+          )}
           <div className="mt-1 flex justify-between">
             <span className="text-ink-muted">Capital restant dû ce mois-ci</span>
             <span className="font-semibold tabular">{formatCents(preview.remainingCents)}</span>
           </div>
           <p className="mt-2 text-xs text-ink-muted">
-            Compare la mensualité avec ton offre de prêt : si elle correspond, le capital restant dû sera juste.
+            Compare avec ton tableau d'amortissement : si les mensualités hors assurance correspondent, le capital restant dû sera juste.
           </p>
         </div>
       )}

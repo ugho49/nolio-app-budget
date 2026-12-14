@@ -11,6 +11,7 @@ export function toLoanTerms(l: LoanRow): LoanTerms {
     durationMonths: l.durationMonths,
     startMonth: l.startMonth,
     insuranceCents: l.insuranceCents,
+    steps: l.steps,
   };
 }
 

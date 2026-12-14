@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ACCOUNT_KINDS } from "../../shared/accounts";
 import { CATEGORIES } from "../../shared/categories";
 import { INTERVALS, MONTH_RE } from "../../shared/month";
+import { stepsMonths } from "../../shared/loans";
 import { isValidIsin } from "../../shared/portfolio";
 
 export const monthKey = z.string().regex(MONTH_RE);
@@ -71,14 +72,24 @@ export const entryPatch = debitFields
   .refine(...lastDayRule);
 
 /** Caractéristiques d'un prêt amortissable. */
-export const loanInput = z.object({
-  principalCents: z.number().int().positive().max(100_000_000_00),
-  /** Millièmes de pour cent : 0 à 30 %. */
-  annualRateMilli: z.number().int().min(0).max(30_000),
-  durationMonths: z.number().int().min(1).max(600),
-  startMonth: monthKey,
-  insuranceCents: z.number().int().min(0).default(0),
-});
+export const loanInput = z
+  .object({
+    principalCents: z.number().int().positive().max(100_000_000_00),
+    /** Millièmes de pour cent : 0 à 30 %. */
+    annualRateMilli: z.number().int().min(0).max(30_000),
+    durationMonths: z.number().int().min(1).max(600),
+    startMonth: monthKey,
+    insuranceCents: z.number().int().min(0).default(0),
+    /** Paliers à mensualité fixée (prêt lissé) ; la mensualité après le dernier palier est calculée. */
+    steps: z
+      .array(z.object({ months: z.number().int().min(1).max(599), paymentCents: z.number().int().positive().max(100_000_000_00) }))
+      .max(5)
+      .default([]),
+  })
+  .refine((l) => stepsMonths(l.steps) < l.durationMonths, {
+    message: "Les paliers doivent laisser au moins une échéance après eux",
+    path: ["steps"],
+  });
 
 /** Liquidités et versements d'un PEA / compte-titres. */
 export const portfolioSettingsInput = z.object({
