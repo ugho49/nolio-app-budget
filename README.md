@@ -51,10 +51,7 @@ Tout tient dans les offres gratuites : Cloudflare Workers + Hyperdrive, Neon, Go
    bunx wrangler hyperdrive create nolio-db --caching-disabled --connection-string="postgresql://…"
    ```
    `--caching-disabled` évite qu'une lecture serve une donnée vieille de 60 s juste après une modification. Copier l'`id` renvoyé dans `wrangler.jsonc` (`hyperdrive[0].id`) et le commiter (ce n'est pas un secret).
-   Puis le bucket R2 des icônes envoyées par les utilisateurs (activer R2 une fois dans le dashboard Cloudflare, *R2 Object Storage*) :
-   ```bash
-   bunx wrangler r2 bucket create nolio-icons
-   ```
+   Activer aussi R2 une fois dans le dashboard Cloudflare (*R2 Object Storage*) : le workflow Deploy crée ensuite le bucket `nolio-icons` s'il manque (à la main : `bunx wrangler r2 bucket create nolio-icons`).
 4. **Premier déploiement** pour obtenir l'URL : `bun run deploy`. Wrangler affiche `https://nolio.<ton-sous-domaine>.workers.dev` (le sous-domaine est demandé la première fois).
 5. **Google OAuth** : dans [Google Cloud Console](https://console.cloud.google.com/) → nouveau projet → *APIs & Services → OAuth consent screen* (type *External*, ajouter ton email en *test user*, ou publier l'app) → *Credentials → Create credentials → OAuth client ID* de type *Web application* avec :
    - origines JS autorisées : `https://nolio.<ton-sous-domaine>.workers.dev`
@@ -67,7 +64,7 @@ Tout tient dans les offres gratuites : Cloudflare Workers + Hyperdrive, Neon, Go
    ```
    Les secrets sont pris en compte immédiatement, sans redéployer.
 7. **Déploiement auto** : dans GitHub → *Settings → Secrets and variables → Actions*, ajouter :
-   - `CLOUDFLARE_API_TOKEN` : [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) → *Create Token* → modèle *Edit Cloudflare Workers* ;
+   - `CLOUDFLARE_API_TOKEN` : [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) → *Create Token* → modèle *Edit Cloudflare Workers*, en vérifiant qu'il contient *Workers R2 Storage : Edit* (sinon l'ajouter) ;
    - `CLOUDFLARE_ACCOUNT_ID` : visible dans le dashboard Cloudflare (*Workers & Pages*, colonne de droite) ;
    - `DATABASE_URL` : la connection string Neon (sert aux migrations).
 

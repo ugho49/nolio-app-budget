@@ -20,7 +20,7 @@
   "r2_buckets": [
     {
       "binding": "ICONS",
-      // Icônes envoyées par les utilisateurs. À créer une fois : `bunx wrangler r2 bucket create nolio-icons`
+      // Icônes envoyées par les utilisateurs. Créé par le workflow Deploy s'il manque.
       "bucket_name": "nolio-icons"
     }
   ]

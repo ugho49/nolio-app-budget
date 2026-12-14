@@ -45,6 +45,16 @@ jobs:
       - name: Migrate database
         if: steps.guard.outputs.skip != 'true'
         run: bun run db:migrate
+      # Le bucket des icônes doit exister avant le deploy (binding ICONS). Idempotent : créé une seule fois.
+      - name: Ensure R2 bucket
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          if bunx wrangler r2 bucket info nolio-icons >/dev/null 2>&1; then
+            echo "Bucket R2 nolio-icons déjà présent"
+          elif ! bunx wrangler r2 bucket create nolio-icons; then
+            echo "::error::Impossible de créer le bucket R2 nolio-icons. Active R2 une fois dans le dashboard Cloudflare (R2 Object Storage) et donne au token CLOUDFLARE_API_TOKEN la permission « Workers R2 Storage : Edit »."
+            exit 1
+          fi
       - name: Build & deploy to Cloudflare Workers
         if: steps.guard.outputs.skip != 'true'
         run: bun run build && bunx wrangler deploy
