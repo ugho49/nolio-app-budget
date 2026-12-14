@@ -3,7 +3,7 @@ import { Plus, X } from "lucide-react";
 import { CATEGORIES, CATEGORY_LABELS, guessCategory, isTransfer, type Category } from "../../shared/categories";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, canTrackDebits, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
 import { formatCents, parseAmountToCents } from "../../shared/money";
-import { loanSummary, type LoanTerms } from "../../shared/loans";
+import { loanSummary, MAX_LOAN_STEPS, type LoanTerms } from "../../shared/loans";
 import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
 import type { Account } from "../../shared/types";
 import { AccountIcon, IconField } from "./BrandIcon";
@@ -860,12 +860,12 @@ export function LoanForm({
               );
             })}
             <p className="text-xs text-ink-muted">
-              Mensualités hors assurance. Après le dernier palier, Nolio calcule la mensualité qui solde le prêt à la date
-              prévue.
+              Mensualités hors assurance (capital + intérêts) : un simple changement d'assurance n'est pas un nouveau
+              palier. Après le dernier palier, Nolio calcule la mensualité qui solde le prêt à la date prévue.
             </p>
           </div>
         )}
-        {steps.length < 5 && (
+        {steps.length < MAX_LOAN_STEPS && (
           <button
             type="button"
             className="btn-soft mt-2 px-3 py-1.5 text-sm"

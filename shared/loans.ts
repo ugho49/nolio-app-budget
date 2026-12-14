@@ -47,6 +47,12 @@ export function levelPaymentCents(principalCents: number, annualRateMilli: numbe
   return Math.round((principalCents * r) / (1 - (1 + r) ** -months));
 }
 
+/**
+ * Nombre maximal de paliers saisis (le dernier, calculé, n'est pas compté). Assez pour un prêt modulable
+ * qui change de mensualité chaque année sur une longue durée.
+ */
+export const MAX_LOAN_STEPS = 24;
+
 /** Nombre d'échéances couvertes par les paliers à mensualité fixée. */
 export const stepsMonths = (steps: LoanStep[]) => steps.reduce((n, s) => n + s.months, 0);
 
