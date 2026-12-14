@@ -449,6 +449,7 @@ function LoanCard({ terms, onEdit }: { terms: LoanTerms | null; onEdit: () => vo
             {formatCents(terms.principalCents, { round: true })} à{" "}
             {(terms.annualRateMilli / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} % sur{" "}
             {terms.durationMonths % 12 === 0 ? `${terms.durationMonths / 12} ans` : `${terms.durationMonths} mois`}
+            {terms.steps.length > 0 && `, ${terms.steps.length + 1} paliers`}
           </p>
         </div>
         <button className="btn-ghost p-2" onClick={onEdit} aria-label="Modifier le prêt">
@@ -463,8 +464,14 @@ function LoanCard({ terms, onEdit }: { terms: LoanTerms | null; onEdit: () => vo
         <div>
           <dt className="text-ink-muted">Mensualité</dt>
           <dd className="font-semibold tabular">{formatCents(s.monthlyTotalCents)}</dd>
-          {terms.insuranceCents > 0 && (
+          {terms.insuranceCents > 0 && s.monthlyTotalCents > 0 && (
             <dd className="text-xs text-ink-muted">dont {formatCents(terms.insuranceCents)} d'assurance</dd>
+          )}
+          {s.nextChange && (
+            <dd className="text-xs text-ink-muted">
+              puis {formatCents(s.nextChange.paymentCents + terms.insuranceCents)} dès{" "}
+              {monthLabel(s.nextChange.month).toLowerCase()}
+            </dd>
           )}
         </div>
         <div>

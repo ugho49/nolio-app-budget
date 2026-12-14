@@ -78,6 +78,13 @@
       "when": 1797266109021,
       "tag": "0010_portefeuilles",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797267048149,
+      "tag": "0011_paliers_prets",
+      "breakpoints": true
     }
   ]
 }

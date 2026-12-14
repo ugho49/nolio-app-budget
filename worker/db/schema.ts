@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   smallint,
@@ -13,6 +14,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
+import type { LoanStep } from "../../shared/loans";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const cents = (name: string) => bigint(name, { mode: "number" });
@@ -134,6 +137,8 @@ export const loans = pgTable("loans", {
   startMonth: text("start_month").notNull(),
   /** Assurance emprunteur par mois. */
   insuranceCents: cents("insurance_cents").notNull().default(0),
+  /** Paliers à mensualité fixée (prêt lissé) ; vide pour un prêt à mensualités constantes. */
+  steps: jsonb("steps").$type<LoanStep[]>().notNull().default([]),
   createdAt: createdAt(),
 });
 

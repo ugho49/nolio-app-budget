@@ -268,7 +268,7 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     const other = await newUser("loan-other");
     const loan = (await createAccount(repos, { name: "Prêt immo", institution: "CM", kind: "loan" }, "2026-12-01"))!;
     const checking = await newAccount(repos);
-    const terms = { principalCents: 200_000_00, annualRateMilli: 3450, durationMonths: 240, startMonth: "2024-01", insuranceCents: 0 };
+    const terms = { principalCents: 200_000_00, annualRateMilli: 3450, durationMonths: 240, startMonth: "2024-01", insuranceCents: 0, steps: [{ months: 60, paymentCents: 900_00 }] };
 
     // Pas sur un compte qui n'est pas un prêt, ni sur le prêt d'un autre.
     expect(await repos.loans.save(checking.id, terms)).toBeNull();

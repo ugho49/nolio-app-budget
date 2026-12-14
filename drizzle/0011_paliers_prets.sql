@@ -1,0 +1,1 @@
+ALTER TABLE "loans" ADD COLUMN "steps" jsonb DEFAULT '[]'::jsonb NOT NULL;
