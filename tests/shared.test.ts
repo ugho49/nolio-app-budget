@@ -4,7 +4,7 @@ import { parseKeepNote } from "../shared/keep-import";
 import { currentMonth, daysInMonth, effectiveDay, fullDateLabel, monthsBetween, nextOccurrence, occursIn, shiftMonth } from "../shared/month";
 import { guessCategory } from "../shared/categories";
 import { netWorthHistory } from "../shared/networth";
-import { groupOf } from "../shared/accounts";
+import { balanceKnown, groupOf } from "../shared/accounts";
 
 describe("money", () => {
   it.each([
@@ -156,4 +156,11 @@ describe("full date label", () => {
 
 describe("account kinds", () => {
   it("counts a joint account as cash", () => expect(groupOf("joint")).toBe("cash"));
+});
+
+describe("balanceKnown", () => {
+  it("treats a balance never entered as unknown, not as 0 €", () => {
+    expect(balanceKnown({ balanceUpdatedAt: null })).toBe(false);
+    expect(balanceKnown({ balanceUpdatedAt: "2026-12-14T10:00:00.000Z" })).toBe(true);
+  });
 });

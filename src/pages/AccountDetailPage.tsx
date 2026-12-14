@@ -171,7 +171,13 @@ export function AccountDetailPage() {
           <div className="text-sm text-ink-muted">
             {account.kind === "loan" ? "Capital restant dû" : portfolioActive ? "Valeur du compte" : "Solde"}
           </div>
-          <Money cents={portfolioActive && summary ? summary.totalCents : account.balanceCents} className="text-2xl font-semibold" />
+          {portfolioActive && summary ? (
+            <Money cents={summary.totalCents} className="text-2xl font-semibold" />
+          ) : account.balanceUpdatedAt || loan.data ? (
+            <Money cents={account.balanceCents} className="text-2xl font-semibold" />
+          ) : (
+            <div className="text-2xl font-semibold text-ink-muted">Inconnu</div>
+          )}
           <div className="text-xs text-ink-muted">
             {loan.data
               ? "Calculé chaque mois à partir du tableau d'amortissement"

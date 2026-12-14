@@ -66,6 +66,14 @@ export function groupOf(kind: AccountKind): AssetGroup {
  * Les prêts sont saisis en capital restant dû (positif) et comptent en négatif
  * dans le patrimoine net.
  */
+/**
+ * Un solde jamais saisi (ni calculé) est inconnu : on l'affiche comme tel au lieu de 0 €,
+ * et il ne compte pas dans les totaux.
+ */
+export function balanceKnown(a: { balanceUpdatedAt: string | Date | null }): boolean {
+  return a.balanceUpdatedAt !== null;
+}
+
 export function signedBalance(kind: AccountKind, balanceCents: number): number {
   return kind === "loan" ? -Math.abs(balanceCents) : balanceCents;
 }
