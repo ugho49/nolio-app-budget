@@ -63,3 +63,21 @@ body {
 @utility pt-safe {
   padding-top: max(env(safe-area-inset-top), 0.75rem);
 }
+
+/*
+ * Champs date : sur iOS, l'input natif garde sa largeur et sa hauteur propres (il débordait de
+ * sa colonne et dépassait les autres champs) et n'affiche rien quand il est vide.
+ */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: calc(1.5rem + 1.5rem + 2px);
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5rem;
+  margin: 0;
+}
