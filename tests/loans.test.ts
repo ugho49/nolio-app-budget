@@ -139,4 +139,12 @@ describe("prêts", () => {
     expect(rows[287]!.paymentCents).toBe(730_00);
     expect(rows.at(-1)!.remainingAfterCents).toBe(0);
   });
+
+  it("accepts steps covering the whole loan, the last installment settling the cents", () => {
+    // Les deux paliers du tableau de la banque saisis tels quels : même résultat que le dernier calculé.
+    const full: LoanTerms = { ...lisse, steps: [...lisse.steps, { months: 120, paymentCents: 908_00 }] };
+    expect(loanInput.safeParse(full).success).toBe(true);
+    expect(amortizationSchedule(full)).toEqual(amortizationSchedule(lisse));
+    expect(loanInput.safeParse({ ...full, steps: [...full.steps, { months: 1, paymentCents: 908_00 }] }).success).toBe(false);
+  });
 });

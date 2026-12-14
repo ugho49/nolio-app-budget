@@ -86,8 +86,8 @@ export const loanInput = z
       .max(MAX_LOAN_STEPS)
       .default([]),
   })
-  .refine((l) => stepsMonths(l.steps) < l.durationMonths, {
-    message: "Les paliers doivent laisser au moins une échéance après eux",
+  .refine((l) => stepsMonths(l.steps) <= l.durationMonths, {
+    message: "Les paliers dépassent la durée du prêt",
     path: ["steps"],
   });
 
