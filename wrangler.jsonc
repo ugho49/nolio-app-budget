@@ -12,14 +12,12 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      // Remplacer par l'id renvoyé par `wrangler hyperdrive create nolio-db --connection-string=...`
-      "id": "00000000000000000000000000000000",
+      // Config Hyperdrive "nolio-db" (cache désactivé) vers Neon
+      "id": "24201e6fc2234103843ba2590664348d",
       "localConnectionString": "postgres://nolio:nolio@localhost:5432/nolio"
     }
-  ],
-  "vars": {
-    // Emails autorisés à se connecter (séparés par des virgules). Vide = n'importe quel compte Google.
-    "ALLOWED_EMAILS": ""
-  }
-  // Secrets à définir avec `wrangler secret put` : GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+  ]
+  // Secrets à définir avec `wrangler secret put` (jamais dans ce fichier, le repo est public) :
+  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+  //   ALLOWED_EMAILS : emails autorisés à se connecter, séparés par des virgules (vide = tout compte Google)
 }

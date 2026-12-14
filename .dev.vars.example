@@ -3,3 +3,5 @@ GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=xxxx
 # Bouton "connexion dev" sans Google, uniquement en local
 DEV_AUTH=true
+# Emails autorisés (séparés par des virgules). Vide = tout compte Google.
+ALLOWED_EMAILS=

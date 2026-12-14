@@ -35,20 +35,37 @@ Scripts utiles : `bun run typecheck`, `bun run test`, `bun run build`, `bun run 
 
 ## Mise en production (une seule fois)
 
-1. **Neon** : créer un compte gratuit et un projet (région Europe, ex. `aws-eu-central-1`), récupérer la connection string `postgres://…`.
-2. **Hyperdrive** :
+Tout tient dans les offres gratuites : Cloudflare Workers + Hyperdrive, Neon, Google OAuth. Compter ~30 min.
+
+1. **Neon (base Postgres)** : créer un compte sur [neon.com](https://neon.com), un projet `nolio` en région Europe (ex. *AWS Europe Central 1 (Frankfurt)*, proche des datacenters Cloudflare européens). Dans *Connect*, **décocher « Connection pooling »** et copier la connection string directe (`postgresql://…@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require`, sans `-pooler` dans l'hôte) : Hyperdrive fait déjà le pooling.
+2. **Migrer la base** depuis ta machine (la CI le refera ensuite à chaque déploiement) :
+   ```bash
+   DATABASE_URL="postgresql://…" bun run db:migrate
+   ```
+3. **Cloudflare (Worker + Hyperdrive)** :
    ```bash
    bunx wrangler login
-   bunx wrangler hyperdrive create nolio-db --connection-string="postgres://…"
+   bunx wrangler hyperdrive create nolio-db --caching-disabled --connection-string="postgresql://…"
    ```
-   Copier l'`id` renvoyé dans `wrangler.jsonc` (`hyperdrive[0].id`).
-3. **Google OAuth** : dans Google Cloud Console → *APIs & Services → Credentials*, créer un *OAuth client ID* de type *Web application* avec l'URI de redirection `https://<ton-worker>.workers.dev/api/auth/google/callback` (et `http://localhost:5173/api/auth/google/callback` pour le local). Puis :
+   `--caching-disabled` évite qu'une lecture serve une donnée vieille de 60 s juste après une modification. Copier l'`id` renvoyé dans `wrangler.jsonc` (`hyperdrive[0].id`) et le commiter (ce n'est pas un secret).
+4. **Premier déploiement** pour obtenir l'URL : `bun run deploy`. Wrangler affiche `https://nolio.<ton-sous-domaine>.workers.dev` (le sous-domaine est demandé la première fois).
+5. **Google OAuth** : dans [Google Cloud Console](https://console.cloud.google.com/) → nouveau projet → *APIs & Services → OAuth consent screen* (type *External*, ajouter ton email en *test user*, ou publier l'app) → *Credentials → Create credentials → OAuth client ID* de type *Web application* avec :
+   - origines JS autorisées : `https://nolio.<ton-sous-domaine>.workers.dev`
+   - URI de redirection : `https://nolio.<ton-sous-domaine>.workers.dev/api/auth/google/callback` (et `http://localhost:5173/api/auth/google/callback` pour le local)
+6. **Secrets du Worker** (le repo est public : rien de tout ça dans `wrangler.jsonc`) :
    ```bash
    bunx wrangler secret put GOOGLE_CLIENT_ID
    bunx wrangler secret put GOOGLE_CLIENT_SECRET
+   bunx wrangler secret put ALLOWED_EMAILS   # ton.email@gmail.com — sinon n'importe quel compte Google peut s'inscrire
    ```
-4. **Restreindre l'accès** : mettre ton email dans `ALLOWED_EMAILS` (`wrangler.jsonc`) pour que personne d'autre ne puisse créer de compte.
-5. **Déploiement auto** : dans GitHub → *Settings → Secrets and variables → Actions*, ajouter `CLOUDFLARE_API_TOKEN` (modèle *Edit Cloudflare Workers*), `CLOUDFLARE_ACCOUNT_ID` et `DATABASE_URL` (la connection string Neon, utilisée pour les migrations). Chaque push sur `main` migre la base puis déploie. Sans ces secrets, le workflow se contente de passer.
+   Les secrets sont pris en compte immédiatement, sans redéployer.
+7. **Déploiement auto** : dans GitHub → *Settings → Secrets and variables → Actions*, ajouter :
+   - `CLOUDFLARE_API_TOKEN` : [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) → *Create Token* → modèle *Edit Cloudflare Workers* ;
+   - `CLOUDFLARE_ACCOUNT_ID` : visible dans le dashboard Cloudflare (*Workers & Pages*, colonne de droite) ;
+   - `DATABASE_URL` : la connection string Neon (sert aux migrations).
+
+   Ensuite, chaque push sur `main` dont la CI est verte migre la base puis déploie. Tant qu'un secret ou l'id Hyperdrive manque, le workflow se contente de passer. Lancement manuel possible depuis *Actions → Deploy → Run workflow*.
+8. **Domaine perso (optionnel)** : si le domaine est géré par Cloudflare, ajouter dans `wrangler.jsonc` `"routes": [{ "pattern": "budget.mondomaine.fr", "custom_domain": true }]`, redéployer, puis ajouter les URLs correspondantes dans le client OAuth Google.
 
 ## Structure
 

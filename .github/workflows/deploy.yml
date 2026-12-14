@@ -1,7 +1,10 @@
 name: Deploy
 
+# Déploie uniquement quand la CI est verte sur main (ou à la main depuis l'onglet Actions).
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -9,6 +12,7 @@ concurrency: deploy-production
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -16,15 +20,24 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
-      - name: Skip when Cloudflare is not configured yet
+      - uses: actions/checkout@v5
+        with:
+          # Le commit que la CI vient de valider (sinon main au moment du lancement manuel).
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Skip when production is not configured yet
         id: guard
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$DATABASE_URL" ]; then
-            echo "::notice::Secrets CLOUDFLARE_API_TOKEN / DATABASE_URL absents : déploiement ignoré (voir README)."
+          missing=""
+          [ -z "$CLOUDFLARE_API_TOKEN" ] && missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$DATABASE_URL" ] && missing="$missing DATABASE_URL"
+          if grep -q '"id": "00000000000000000000000000000000"' wrangler.jsonc; then
+            missing="$missing hyperdrive.id(wrangler.jsonc)"
+          fi
+          if [ -n "$missing" ]; then
+            echo "::notice::Production pas encore configurée (manque :$missing) : déploiement ignoré, voir README."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
-        if: steps.guard.outputs.skip != 'true'
       - uses: oven-sh/setup-bun@v2
         if: steps.guard.outputs.skip != 'true'
       - run: bun install --frozen-lockfile
