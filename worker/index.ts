@@ -2,13 +2,18 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { createDb } from "./db/client";
-import type { AppEnv } from "./env";
+import type { AppEnv, Env } from "./env";
 import { authRoutes, requireUser } from "./auth";
-import { accountRoutes, recurringRoutes } from "./routes/accounts";
+import { accountRoutes, positionRoutes, recurringRoutes } from "./routes/accounts";
 import { entryRoutes, monthRoutes } from "./routes/months";
 import { iconRoutes } from "./routes/icons";
 import { institutionRoutes } from "./routes/institutions";
 import { networthRoutes } from "./routes/networth";
+import { quoteRoutes } from "./routes/quotes";
+import { createRepositories, usersRepository } from "./repositories";
+import { refreshQuotes } from "./services/portfolio.service";
+import { yahooQuotes } from "./quotes";
+import { todayIn } from "./util";
 
 const api = new Hono<AppEnv>()
   .use(async (c, next) => {
@@ -29,6 +34,8 @@ const api = new Hono<AppEnv>()
   .route("/accounts", accountRoutes)
   .route("/institutions", institutionRoutes)
   .route("/recurring", recurringRoutes)
+  .route("/positions", positionRoutes)
+  .route("/quotes", quoteRoutes)
   .route("/months", monthRoutes)
   .route("/entries", entryRoutes)
   .route("/networth", networthRoutes)
@@ -43,4 +50,22 @@ const app = new Hono<AppEnv>()
     return c.json({ error: "internal_error" }, 500);
   });
 
-export default app;
+/**
+ * Cron Trigger (voir wrangler.jsonc) : après la clôture d'Euronext, valorise les portefeuilles
+ * de chaque utilisateur au cours du jour, pour que l'historique du patrimoine ait un point même
+ * sans ouvrir l'appli.
+ */
+async function scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+  const { db, client } = createDb(env.HYPERDRIVE.connectionString);
+  try {
+    for (const user of await usersRepository(db).listForJobs()) {
+      const repos = createRepositories(db, user.id);
+      const { updated, failed } = await refreshQuotes(repos, yahooQuotes, todayIn(user.timeZone), { maxAgeMs: 60 * 60_000 });
+      if (updated || failed) console.log(`cours : ${updated} mis à jour, ${failed} en échec (${user.id})`);
+    }
+  } finally {
+    ctx.waitUntil(client.end());
+  }
+}
+
+export default { fetch: app.fetch, scheduled } satisfies ExportedHandler<Env>;

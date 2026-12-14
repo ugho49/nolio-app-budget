@@ -1,16 +1,26 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ClipboardPaste, Pencil, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import { createDebit, entryToForm, scheduleText, updateEntry } from "../lib/debits";
-import { useAccounts, useInvalidateAll, useLoan, useRecurring, useUpcoming } from "../lib/queries";
+import { qk, useAccounts, useInvalidateAll, useLoan, usePortfolio, useRecurring, useUpcoming } from "../lib/queries";
 import { ACCOUNT_KIND_LABELS, type AccountKind } from "../../shared/accounts";
 import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
 import { currentMonth, effectiveDay, INTERVAL_LABELS, monthLabel, monthShortLabel, nextOccurrence } from "../../shared/month";
 import { loanSummary, type LoanTerms } from "../../shared/loans";
 import type { MonthEntry, RecurringDebit } from "../../shared/types";
+import {
+  hasPortfolio,
+  portfolioDrivesBalance,
+  portfolioSummary,
+  type Portfolio,
+  type PortfolioSettings,
+  type PositionInput,
+  type PositionLine,
+} from "../../shared/portfolio";
+import { lineColor, PortfolioCard, PortfolioSettingsForm, PositionDetail, PositionForm } from "../components/Portfolio";
 import { AccountIcon } from "../components/BrandIcon";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { Money } from "../components/Money";
@@ -24,10 +34,15 @@ export function AccountDetailPage() {
   const recurring = useRecurring(id);
   const upcoming = useUpcoming(id);
   const invalidate = useInvalidateAll();
-  const [sheet, setSheet] = useState<"edit" | "balance" | "loan" | "add-recurring" | "add-one-off" | "import" | null>(null);
+  const [sheet, setSheet] = useState<
+    "edit" | "balance" | "loan" | "portfolio" | "add-position" | "add-recurring" | "add-one-off" | "import" | null
+  >(null);
+  const [openLine, setOpenLine] = useState<{ line: PositionLine; color: string; editing: boolean } | null>(null);
+  const qc = useQueryClient();
   const [editingDebit, setEditingDebit] = useState<RecurringDebit | null>(null);
   const [editingEntry, setEditingEntry] = useState<MonthEntry | null>(null);
   const close = () => {
+    setOpenLine(null);
     setSheet(null);
     setEditingDebit(null);
     setEditingEntry(null);
@@ -89,8 +104,37 @@ export function AccountDetailPage() {
     onSuccess: done,
   });
 
+  const savePortfolio = useMutation({
+    mutationFn: (v: PortfolioSettings) => api(`/accounts/${id}/portfolio`, { method: "PUT", json: v }),
+    onSuccess: done,
+  });
+  const addPosition = useMutation({
+    mutationFn: (v: PositionInput) => api(`/accounts/${id}/positions`, { method: "POST", json: v }),
+    onSuccess: done,
+  });
+  const updatePosition = useMutation({
+    mutationFn: ({ positionId, v }: { positionId: string; v: PositionInput }) =>
+      api(`/positions/${positionId}`, { method: "PUT", json: v }),
+    onSuccess: done,
+  });
+  const deletePosition = useMutation({
+    mutationFn: (positionId: string) => api(`/positions/${positionId}`, { method: "DELETE" }),
+    onSuccess: done,
+  });
+  const refreshQuotes = useMutation({
+    mutationFn: () => api<Portfolio>(`/accounts/${id}/portfolio?refresh=1`),
+    onSuccess: (p) => {
+      qc.setQueryData(qk.portfolio(id), p);
+      invalidate();
+    },
+  });
+
   const account = accounts.data?.find((a) => a.id === id);
   const loan = useLoan(id, account?.kind === "loan");
+  const isPortfolio = !!account && hasPortfolio(account.kind as AccountKind);
+  const portfolio = usePortfolio(id, isPortfolio);
+  const portfolioActive = !!portfolio.data && portfolioDrivesBalance(portfolio.data);
+  const summary = portfolio.data ? portfolioSummary(portfolio.data) : null;
   if (accounts.isPending) return <div className="card mt-2 h-40 animate-pulse" />;
   if (!account) return <p className="p-4">Compte introuvable.</p>;
 
@@ -122,13 +166,17 @@ export function AccountDetailPage() {
         </div>
         <button
           className="mt-4 w-full rounded-2xl bg-mint-50 p-4 text-left"
-          onClick={() => setSheet(loan.data ? "loan" : "balance")}
+          onClick={() => setSheet(loan.data ? "loan" : portfolioActive ? "portfolio" : "balance")}
         >
-          <div className="text-sm text-ink-muted">{account.kind === "loan" ? "Capital restant dû" : "Solde"}</div>
-          <Money cents={account.balanceCents} className="text-2xl font-semibold" />
+          <div className="text-sm text-ink-muted">
+            {account.kind === "loan" ? "Capital restant dû" : portfolioActive ? "Valeur du compte" : "Solde"}
+          </div>
+          <Money cents={portfolioActive && summary ? summary.totalCents : account.balanceCents} className="text-2xl font-semibold" />
           <div className="text-xs text-ink-muted">
             {loan.data
               ? "Calculé chaque mois à partir du tableau d'amortissement"
+              : portfolioActive
+              ? "Lignes au dernier cours + liquidités · toucher pour les liquidités"
               : account.balanceUpdatedAt
               ? `Mis à jour le ${new Date(account.balanceUpdatedAt).toLocaleDateString("fr-FR")} · toucher pour modifier`
               : "Toucher pour saisir le solde"}
@@ -140,8 +188,21 @@ export function AccountDetailPage() {
         <LoanCard terms={loan.data ?? null} onEdit={() => setSheet("loan")} />
       )}
 
+      {isPortfolio && portfolio.data && summary && (
+        <PortfolioCard
+          portfolio={portfolio.data}
+          summary={summary}
+          isPea={account.kind === "pea"}
+          refreshing={refreshQuotes.isPending}
+          onRefresh={() => refreshQuotes.mutate()}
+          onAdd={() => setSheet("add-position")}
+          onOpen={(line) => setOpenLine({ line, color: lineColor(summary.lines.indexOf(line)), editing: false })}
+          onSettings={() => setSheet("portfolio")}
+        />
+      )}
+
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {account.trackDebits ? (
+        {isPortfolio && !account.trackDebits ? null : account.trackDebits ? (
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between px-5 pt-4 pb-2">
               <div>
@@ -268,6 +329,41 @@ export function AccountDetailPage() {
           onSubmit={(t) => saveLoan.mutate(t)}
           onDelete={loan.data ? () => deleteLoan.mutate() : undefined}
         />
+      </Sheet>
+      {portfolio.data && (
+        <Sheet open={sheet === "portfolio"} onClose={close} title="Liquidités et versements">
+          <PortfolioSettingsForm
+            initial={portfolio.data}
+            isPea={account.kind === "pea"}
+            pending={savePortfolio.isPending}
+            onSubmit={(v) => savePortfolio.mutate(v)}
+          />
+        </Sheet>
+      )}
+      <Sheet open={sheet === "add-position"} onClose={close} title="Nouvelle ligne">
+        <PositionForm pending={addPosition.isPending} onSubmit={(v) => addPosition.mutate(v)} />
+      </Sheet>
+      <Sheet
+        open={!!openLine}
+        onClose={close}
+        title={openLine ? (openLine.editing ? "Modifier la ligne" : openLine.line.position.name) : ""}
+      >
+        {openLine &&
+          (openLine.editing ? (
+            <PositionForm
+              key={openLine.line.position.id}
+              initial={openLine.line.position}
+              pending={updatePosition.isPending || deletePosition.isPending}
+              onSubmit={(v) => updatePosition.mutate({ positionId: openLine.line.position.id, v })}
+              onDelete={() => deletePosition.mutate(openLine.line.position.id)}
+            />
+          ) : (
+            <PositionDetail
+              line={openLine.line}
+              color={openLine.color}
+              onEdit={() => setOpenLine({ ...openLine, editing: true })}
+            />
+          ))}
       </Sheet>
       <Sheet open={sheet === "add-recurring"} onClose={close} title="Nouveau prélèvement récurrent">
         <DebitForm

@@ -7,6 +7,9 @@ import { createRecurring, updateRecurring } from "../../worker/services/recurrin
 import { createAccount, updateAccount } from "../../worker/services/accounts.service";
 import { refreshLoanBalances, saveLoanTerms } from "../../worker/services/loans.service";
 import { remainingAfter } from "../../shared/loans";
+import { addPosition, getPortfolio, refreshQuotes, savePortfolioSettings, updatePosition } from "../../worker/services/portfolio.service";
+import type { QuoteSource } from "../../worker/quotes";
+import type { PositionInput } from "../../shared/portfolio";
 import { currentMonth, shiftMonth } from "../../shared/month";
 
 // Tests contre un vrai Postgres migré (la CI en fournit un) : `DATABASE_URL=… bun run test`.
@@ -281,5 +284,70 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     await refreshLoanBalances(repos, "2027-01", "2027-01-02");
     expect((await repos.accounts.get(loan.id))!.balanceCents).toBe(remainingAfter(terms, 37));
     expect(await repos.loans.delete(loan.id)).toBe(true);
+  });
+
+  it("values a PEA at the latest quote, only for the owner's portfolio accounts", async () => {
+    const repos = await newUser("pea");
+    const other = await newUser("pea-other");
+    const pea = (await createAccount(repos, { name: "PEA", institution: "Bourse Direct", kind: "pea" }, "2026-12-01"))!;
+    const checking = await newAccount(repos);
+    let price = 500_000_000;
+    const calls: string[] = [];
+    const source: QuoteSource = {
+      async quote(symbol) {
+        calls.push(symbol);
+        if (symbol === "NOPE.PA") return null;
+        return { symbol, priceMicros: price, previousCloseMicros: 490_000_000, currency: "EUR", at: new Date().toISOString(), name: null };
+      },
+      async search() {
+        return [];
+      },
+    };
+    const cw8: PositionInput = {
+      name: "MSCI World",
+      isin: "LU1681043599",
+      symbol: "CW8.PA",
+      quantityMicros: 10_000_000,
+      unitCostMicros: 400_000_000,
+      acquiredOn: "2022-03-14",
+      priceSource: "auto",
+      priceMicros: null,
+    };
+
+    // Pas sur un compte courant, ni sur le PEA d'un autre.
+    expect(await addPosition(repos, source, checking.id, cw8, "2026-12-14")).toBeNull();
+    expect(await addPosition(other, source, pea.id, cw8, "2026-12-14")).toBeNull();
+    expect(await savePortfolioSettings(other, pea.id, { cashCents: 1, contributionsCents: null }, "2026-12-14")).toBeNull();
+
+    const line = (await addPosition(repos, source, pea.id, cw8, "2026-12-14"))!;
+    expect(line.priceMicros).toBe(500_000_000);
+    await addPosition(repos, source, pea.id, { ...cw8, name: "Introuvable", symbol: "NOPE.PA" }, "2026-12-14");
+    await addPosition(
+      repos,
+      source,
+      pea.id,
+      { ...cw8, name: "Fonds", symbol: null, isin: null, priceSource: "manual", priceMicros: 120_000_000, quantityMicros: 2_000_000 },
+      "2026-12-14",
+    );
+    await savePortfolioSettings(repos, pea.id, { cashCents: 100_00, contributionsCents: 9000_00 }, "2026-12-14");
+    // 10 × 500 € + 10 × 400 € (cours introuvable : prix de revient) + 2 × 120 € + 100 € de liquidités.
+    expect((await repos.accounts.get(pea.id))!.balanceCents).toBe(9340_00);
+
+    expect(await getPortfolio(other, pea.id)).toBeNull();
+    expect(await other.positions.listActive()).toEqual([]);
+    expect(await other.positions.delete(line.id)).toBeNull();
+    expect(await updatePosition(other, source, line.id, cw8, "2026-12-14")).toBeNull();
+    // Le cours d'un autre utilisateur sur le même symbole ne touche pas ses lignes.
+    await other.positions.applyQuote({ symbol: "CW8.PA", priceMicros: 1, previousCloseMicros: null, currency: "EUR", at: new Date().toISOString(), name: null });
+    expect((await repos.positions.get(line.id))!.priceMicros).toBe(500_000_000);
+
+    // Cours récents : pas de nouvel appel ; une fois expirés, le nouveau cours revalorise le compte.
+    calls.length = 0;
+    await refreshQuotes(repos, source, "2026-12-14");
+    expect(calls).toEqual([]);
+    price = 550_000_000;
+    await refreshQuotes(repos, source, "2026-12-15", { maxAgeMs: 0 });
+    expect(calls.sort()).toEqual(["CW8.PA", "NOPE.PA"]);
+    expect((await repos.accounts.get(pea.id))!.balanceCents).toBe(9840_00);
   });
 });

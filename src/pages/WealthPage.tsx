@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useInvalidateAll, useNetWorth } from "../lib/queries";
+import { hasPortfolio } from "../../shared/portfolio";
 import { GROUP_LABELS, GROUP_ORDER, groupOf, signedBalance, type AccountKind, type AssetGroup } from "../../shared/accounts";
 import type { Account } from "../../shared/types";
 import { Columns } from "../components/Columns";
@@ -25,6 +26,7 @@ const GROUP_COLORS: Record<AssetGroup, string> = {
 export function WealthPage() {
   const { data, isPending } = useNetWorth();
   const [editing, setEditing] = useState<Account | null>(null);
+  const navigate = useNavigate();
   const invalidate = useInvalidateAll();
   const saveBalance = useMutation({
     mutationFn: ({ id, cents }: { id: string; cents: number }) =>
@@ -128,7 +130,8 @@ export function WealthPage() {
             <ul className="divide-y divide-line/70">
               {groups.get(g)!.map((a) => (
                 <li key={a.id}>
-                  <button className="flex w-full items-center gap-3 px-5 py-3 text-left" onClick={() => setEditing(a)}>
+                  <button className="flex w-full items-center gap-3 px-5 py-3 text-left" onClick={() => (hasPortfolio(a.kind as AccountKind) ? navigate(`/comptes/${a.id}`) : setEditing(a))}
+                  >
                     <AccountIcon institution={a.institution} kind={a.kind} iconId={a.institutionIconId} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.name}</span>
@@ -146,7 +149,7 @@ export function WealthPage() {
           </section>
         ))}
       </Columns>
-      <p className="px-2 text-center text-xs text-ink-muted">Touche un compte pour mettre à jour son solde.</p>
+      <p className="px-2 text-center text-xs text-ink-muted">Touche un compte pour mettre à jour son solde (ou voir les lignes d'un PEA).</p>
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? `${editing.institution} · ${editing.name}` : ""}>
         {editing && (
