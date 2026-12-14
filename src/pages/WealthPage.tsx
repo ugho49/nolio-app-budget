@@ -11,7 +11,7 @@ import { AccountBalance, Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
 import { BalanceForm } from "../components/forms";
 import { EmptyState } from "../components/Mascot";
-import { NetWorthChart } from "../components/NetWorthChart";
+import { BalanceChart } from "../components/BalanceChart";
 import { AccountIcon } from "../components/BrandIcon";
 
 const GROUP_COLORS: Record<AssetGroup, string> = {
@@ -95,7 +95,11 @@ export function WealthPage() {
             </div>
           </div>
           <div className="mt-5">
-            <NetWorthChart points={data.history} />
+            <BalanceChart
+              title="Évolution du patrimoine net"
+              points={data.history.map((p) => ({ date: p.date, cents: p.totalCents }))}
+              emptyText="La courbe démarrera dès que tu auras saisi un premier solde."
+            />
           </div>
         </section>
 

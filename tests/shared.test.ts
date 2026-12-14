@@ -88,22 +88,49 @@ describe("categories", () => {
 });
 
 describe("net worth history", () => {
+  const acc = (id: string, kind: "checking" | "loan", archivedOn: string | null = null) => ({ id, kind, archivedOn });
+
   it("carries the last known balance forward and subtracts loans", () => {
-    const kinds = new Map([
-      ["a", "checking" as const],
-      ["l", "loan" as const],
-    ]);
     const h = netWorthHistory(
       [
         { accountId: "a", date: "2026-01-01", balanceCents: 1000 },
         { accountId: "l", date: "2026-01-01", balanceCents: 400 },
         { accountId: "a", date: "2026-02-01", balanceCents: 1500 },
       ],
-      kinds,
+      [acc("a", "checking"), acc("l", "loan")],
     );
     expect(h).toEqual([
       { date: "2026-01-01", totalCents: 600 },
       { date: "2026-02-01", totalCents: 1100 },
+    ]);
+  });
+
+  it("never counts an account before its first balance (unknown is not 0)", () => {
+    const h = netWorthHistory(
+      [
+        { accountId: "a", date: "2026-01-01", balanceCents: 1000 },
+        { accountId: "b", date: "2026-03-01", balanceCents: 500 },
+      ],
+      [acc("a", "checking"), acc("b", "checking"), acc("never", "checking")],
+    );
+    expect(h).toEqual([
+      { date: "2026-01-01", totalCents: 1000 },
+      { date: "2026-03-01", totalCents: 1500 },
+    ]);
+  });
+
+  it("keeps archived accounts in the past and drops them on archive day", () => {
+    const h = netWorthHistory(
+      [
+        { accountId: "a", date: "2026-01-01", balanceCents: 1000 },
+        { accountId: "old", date: "2026-01-01", balanceCents: 300 },
+        { accountId: "old", date: "2026-04-01", balanceCents: 999 },
+      ],
+      [acc("a", "checking"), acc("old", "checking", "2026-03-01"), acc("ghost", "checking", "2025-12-01")],
+    );
+    expect(h).toEqual([
+      { date: "2026-01-01", totalCents: 1300 },
+      { date: "2026-03-01", totalCents: 1000 },
     ]);
   });
 });

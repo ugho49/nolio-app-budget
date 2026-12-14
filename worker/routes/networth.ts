@@ -15,7 +15,7 @@ export const networthRoutes = new Hono<AppEnv>().get("/", async (c) => {
   await refreshLoanBalances(c.var.repos, currentMonth(tz), todayIn(tz));
   // Valorise les PEA / comptes-titres au dernier cours (cache de 15 min).
   await refreshQuotes(c.var.repos, yahooQuotes, todayIn(tz));
-  const [accounts, snapshots] = await Promise.all([repo.listActive(), repo.listSnapshots()]);
+  const [accounts, snapshots, all] = await Promise.all([repo.listActive(), repo.listSnapshots(), repo.listForHistory()]);
   let assets = 0;
   let debts = 0;
   for (const a of accounts) {
@@ -23,12 +23,16 @@ export const networthRoutes = new Hono<AppEnv>().get("/", async (c) => {
     if (v < 0) debts += v;
     else assets += v;
   }
-  const kinds = new Map(accounts.map((a) => [a.id, a.kind as AccountKind]));
+  const historyAccounts = all.map((a) => ({
+    id: a.id,
+    kind: a.kind as AccountKind,
+    archivedOn: a.archivedAt ? todayIn(tz, a.archivedAt) : null,
+  }));
   return c.json({
     totalCents: assets + debts,
     assetsCents: assets,
     debtsCents: debts,
     accounts: accounts.map(toAccount),
-    history: netWorthHistory(snapshots, kinds),
+    history: netWorthHistory(snapshots, historyAccounts),
   });
 });
