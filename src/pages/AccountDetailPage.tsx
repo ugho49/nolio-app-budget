@@ -156,7 +156,7 @@ export function AccountDetailPage() {
                       <span className="w-7 text-center text-sm font-semibold text-ink-muted tabular">
                         {d.lastDay ? "fin" : (d.dayOfMonth ?? "–")}
                       </span>
-                      <DebitIcon label={d.label} category={d.category} iconId={d.iconId} />
+                      <DebitIcon label={d.label} category={d.category} iconId={d.iconId} brandIcon={d.brandIcon} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{d.label}</span>
                         {d.note && <span className="block truncate text-sm text-ink-muted">{d.note}</span>}
@@ -209,7 +209,7 @@ export function AccountDetailPage() {
                   return (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
                       <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingEntry(e)}>
-                        <DebitIcon label={e.label} category={e.category} iconId={e.iconId} />
+                        <DebitIcon label={e.label} category={e.category} iconId={e.iconId} brandIcon={e.brandIcon} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{e.label}</span>
                           {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}

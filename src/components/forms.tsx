@@ -44,6 +44,8 @@ export type DebitFormValue = {
   category: Category;
   /** Icône envoyée par l'utilisateur (null = automatique). */
   iconId?: string | null;
+  /** false = logo deviné retiré : icône de la catégorie. */
+  brandIcon?: boolean;
   /** Récurrent : fréquence et première échéance. */
   intervalMonths?: number;
   startMonth?: string;
@@ -85,6 +87,7 @@ export function DebitForm({
   const [category, setCategory] = useState<Category>(initial?.category ?? "autre");
   const [categoryTouched, setCategoryTouched] = useState(!!initial?.category);
   const [iconId, setIconId] = useState<string | null>(initial?.iconId ?? null);
+  const [brandIcon, setBrandIcon] = useState(initial?.brandIcon ?? true);
   const [intervalMonths, setIntervalMonths] = useState(initial?.intervalMonths ?? 1);
   const [startMonth, setStartMonth] = useState(initial?.startMonth ?? baseMonth);
   const [dated, setDated] = useState(initial ? initial.month != null : true);
@@ -126,6 +129,7 @@ export function DebitForm({
           amountCents: amountCents!,
           category,
           iconId,
+          brandIcon,
         };
         if (mode === "recurring") onSubmit({ ...base, intervalMonths, startMonth });
         else if (mode === "one_off") onSubmit({ ...base, month: dated ? month : null });
@@ -332,7 +336,9 @@ export function DebitForm({
         onChange={setIconId}
         guessKind="any"
         guessText={label}
-        preview={(id) => <DebitIcon label={label} category={category} iconId={id} />}
+        brandIcon={brandIcon}
+        onBrandIconChange={setBrandIcon}
+        preview={(id) => <DebitIcon label={label} category={category} iconId={id} brandIcon={brandIcon} />}
       />
       <div className="flex gap-3 pt-1">
         {onDelete && (

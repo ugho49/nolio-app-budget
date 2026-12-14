@@ -187,9 +187,13 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     const line = entries.find((e) => e.recurringId === template!.id)!;
     await repos.entries.update(line.id, { done: true });
 
-    await updateRecurring(repos, template!.id, { category: "virement" }, TZ);
+    await updateRecurring(repos, template!.id, { category: "virement", brandIcon: false }, TZ);
     const after = (await repos.entries.listForMonth(thisMonth)).find((e) => e.id === line.id)!;
-    expect(after).toMatchObject({ category: "virement", amountCents: 90000 });
+    expect(after).toMatchObject({ category: "virement", brandIcon: false, amountCents: 90000 });
     expect(after.doneAt).not.toBeNull();
+
+    // Les mois suivants héritent du choix « pas de logo ».
+    const next = (await loadMonth(repos, shiftMonth(thisMonth, 1), TZ)).entries.filter((e) => e.recurringId === template!.id);
+    expect(next.map((e) => e.brandIcon)).toEqual([false]);
   });
 });

@@ -11,6 +11,7 @@ const fields = (v: DebitFormValue) => ({
   amountCents: v.amountCents,
   category: v.category,
   iconId: v.iconId ?? null,
+  brandIcon: v.brandIcon ?? true,
 });
 
 /** Crée un prélèvement récurrent (modèle) ou unique (ligne du mois choisi, ou du mois courant si date inconnue). */

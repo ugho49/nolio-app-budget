@@ -299,7 +299,7 @@ function AccountBlock({
                   {isDone && <Check className="size-4" strokeWidth={3} />}
                 </button>
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onEdit(e)}>
-                  <DebitIcon label={e.label} category={e.category} iconId={e.iconId} className={isDone ? "opacity-50" : ""} />
+                  <DebitIcon label={e.label} category={e.category} iconId={e.iconId} brandIcon={e.brandIcon} className={isDone ? "opacity-50" : ""} />
                   <span className={`min-w-0 flex-1 ${isDone ? "text-ink-muted line-through decoration-ink/30" : ""}`}>
                     <span className="block truncate font-medium">{e.label}</span>
                     {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}

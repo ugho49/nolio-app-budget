@@ -29,6 +29,8 @@ const debitFields = z.object({
   amountCents: z.number().int(),
   category: z.enum(CATEGORIES),
   iconId: z.string().uuid().nullable().optional(),
+  /** false = ne pas afficher le logo deviné à partir du libellé. */
+  brandIcon: z.boolean().optional(),
 });
 
 export const accountInput = z.object({
