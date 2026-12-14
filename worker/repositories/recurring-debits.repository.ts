@@ -99,5 +99,13 @@ export function recurringDebitsRepository(db: Db, userId: string) {
       const rows = await db.delete(schema.recurringDebits).where(own(id)).returning({ id: schema.recurringDebits.id });
       return rows.length > 0;
     },
+    /** Supprime tous les modèles d'un compte ; renvoie leur nombre. */
+    async deleteForAccount(accountId: string): Promise<number> {
+      const rows = await db
+        .delete(schema.recurringDebits)
+        .where(and(eq(schema.recurringDebits.accountId, accountId), eq(schema.recurringDebits.userId, userId)))
+        .returning({ id: schema.recurringDebits.id });
+      return rows.length;
+    },
   };
 }

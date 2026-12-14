@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AppEnv } from "../env";
 import { currentMonth } from "../../shared/month";
 import { toAccount, toEntry, toLoanTerms, toPosition, toRecurring } from "../repositories";
-import { createAccount, updateAccount } from "../services/accounts.service";
+import { createAccount, deleteAllDebits, updateAccount } from "../services/accounts.service";
 import { importKeepNote } from "../services/keep-import.service";
 import { refreshLoanBalances, saveLoanTerms } from "../services/loans.service";
 import {
@@ -112,6 +112,13 @@ export const accountRoutes = new Hono<AppEnv>()
     const input = await parseBody(c, recurringInput);
     const template = await createRecurring(c.var.repos, c.req.param("id"), input, c.var.user.timeZone);
     return template ? c.json(toRecurring(template), 201) : c.json(notFound, 404);
+  })
+  /** Supprime tous les prélèvements d'un compte dont le suivi est désactivé. */
+  .delete("/:id/debits", async (c) => {
+    const result = await deleteAllDebits(c.var.repos, c.req.param("id"));
+    if (result === null) return c.json(notFound, 404);
+    if (result === "tracked") return c.json({ error: "tracking_enabled" }, 409);
+    return c.json(result);
   })
   .post("/:id/import-keep", async (c) => {
     const { text } = await parseBody(c, z.object({ text: z.string().max(20000) }));

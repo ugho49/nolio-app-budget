@@ -27,6 +27,16 @@ export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
   other: "Autre",
 };
 
+/**
+ * Types de comptes où le suivi mensuel des prélèvements a un sens. Prêts, PER, PEA, compte-titres,
+ * assurance vie, crypto et immobilier n'ont pas de prélèvements à cocher : le suivi n'y est pas proposé.
+ */
+export const DEBIT_TRACKING_KINDS: readonly AccountKind[] = ["checking", "joint", "savings", "other"];
+
+export function canTrackDebits(kind: AccountKind): boolean {
+  return DEBIT_TRACKING_KINDS.includes(kind);
+}
+
 export type AssetGroup = "cash" | "savings" | "investments" | "real_estate" | "debts" | "other";
 
 export const GROUP_LABELS: Record<AssetGroup, string> = {

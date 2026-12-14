@@ -1,3 +1,4 @@
+import { canTrackDebits, type AccountKind } from "../../shared/accounts";
 import { parseKeepNote } from "../../shared/keep-import";
 import { currentMonth } from "../../shared/month";
 import type { Repositories } from "../repositories";
@@ -9,7 +10,9 @@ import { addTemplateToOpenMonths, ensureMonthOpened } from "./months.service";
  * Renvoie null si le compte n'est pas à l'utilisateur.
  */
 export async function importKeepNote(repos: Repositories, accountId: string, text: string, timeZone: string) {
-  if (!(await repos.accounts.update(accountId, { trackDebits: true }))) return null;
+  const account = await repos.accounts.get(accountId);
+  if (!account || !canTrackDebits(account.kind as AccountKind)) return null;
+  if (!account.trackDebits) await repos.accounts.update(accountId, { trackDebits: true });
   const { lines, rejected } = parseKeepNote(text);
   const month = currentMonth(timeZone);
   const recurring = lines.filter((l) => l.dayOfMonth !== null);

@@ -125,6 +125,14 @@ export function monthEntriesRepository(db: Db, userId: string) {
       const rows = await db.delete(t).where(own(id)).returning({ id: t.id });
       return rows.length > 0;
     },
+    /** Supprime toutes les lignes d'un compte, tous mois confondus ; renvoie leur nombre. */
+    async deleteForAccount(accountId: string): Promise<number> {
+      const rows = await db
+        .delete(t)
+        .where(and(eq(t.accountId, accountId), eq(t.userId, userId)))
+        .returning({ id: t.id });
+      return rows.length;
+    },
 
     /** Copie des modèles dans des mois (chaque modèle dans chaque mois, sans doublon si la ligne existe déjà). */
     async addFromTemplates(templates: RecurringRow[], months: string[]) {

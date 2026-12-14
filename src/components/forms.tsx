@@ -1,7 +1,7 @@
 import { useState, type FocusEvent, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
 import { CATEGORIES, CATEGORY_LABELS, guessCategory, isTransfer, type Category } from "../../shared/categories";
-import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
+import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, canTrackDebits, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
 import { formatCents, parseAmountToCents } from "../../shared/money";
 import { loanSummary, type LoanTerms } from "../../shared/loans";
 import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
@@ -380,7 +380,7 @@ export function AccountForm({
           name: name.trim(),
           institution: institution.trim(),
           kind,
-          trackDebits,
+          trackDebits: trackDebits && canTrackDebits(kind),
           ...(isNew && balanceCents != null ? { balanceCents } : {}),
         });
       }}
@@ -468,18 +468,24 @@ export function AccountForm({
           {bad("balance") && <FieldError id="balance-error">{errors.balance}</FieldError>}
         </div>
       )}
-      <label className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
-        <span>
-          <span className="block font-medium">Suivi des prélèvements</span>
-          <span className="text-sm text-ink-muted">Afficher ce compte dans la liste du mois</span>
-        </span>
-        <input
-          type="checkbox"
-          className="size-5 accent-forest"
-          checked={trackDebits}
-          onChange={(e) => setTrackDebits(e.target.checked)}
-        />
-      </label>
+      {canTrackDebits(kind) && (
+        <label className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
+          <span>
+            <span className="block font-medium">Suivi des prélèvements</span>
+            <span className="text-sm text-ink-muted">
+              {trackDebits || isNew
+                ? "Afficher ce compte dans la liste du mois"
+                : "Désactivé : les prélèvements saisis sont conservés mais n'apparaissent plus dans le mois"}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            className="size-5 accent-forest"
+            checked={trackDebits}
+            onChange={(e) => setTrackDebits(e.target.checked)}
+          />
+        </label>
+      )}
       <div className="flex gap-3 pt-1">
         {onDelete && (
           <button type="button" className="btn bg-white text-danger" onClick={onDelete} disabled={pending}>
