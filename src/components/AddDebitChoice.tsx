@@ -25,7 +25,7 @@ export function AddDebitChoice({ onChoose }: { onChoose: (mode: AddMode) => void
           key={mode}
           type="button"
           onClick={() => onChoose(mode)}
-          className="flex w-full items-center gap-4 rounded-2xl bg-white p-4 text-left transition hover:bg-mint-50"
+          className="flex w-full items-center gap-4 rounded-2xl bg-surface p-4 text-left transition hover:bg-mint-50"
         >
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint-100 text-forest">
             <Icon className="size-5" />

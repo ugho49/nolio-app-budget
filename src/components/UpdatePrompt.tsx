@@ -62,7 +62,7 @@ export function UpdatePrompt() {
       <div className="flex items-center gap-3 rounded-full bg-forest py-1.5 pr-1.5 pl-4 text-sm text-cream shadow-lg">
         <span className="whitespace-nowrap">Nouvelle version</span>
         <button
-          className="flex items-center gap-1.5 rounded-full bg-mint px-3 py-1.5 font-semibold whitespace-nowrap text-forest"
+          className="flex items-center gap-1.5 rounded-full bg-mint px-3 py-1.5 font-semibold whitespace-nowrap text-forest dark:text-cream"
           disabled={updating}
           onClick={() => {
             setUpdating(true);

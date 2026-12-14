@@ -1,14 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { LogOut } from "lucide-react";
+import { LogOut, Moon, Smartphone, Sun } from "lucide-react";
 import { api } from "../lib/api";
 import { useMe } from "../lib/queries";
 import { Mascot } from "../components/Mascot";
+import { useThemePreference, type ThemePreference } from "../lib/theme";
+
+const THEMES: { id: ThemePreference; label: string; icon: typeof Sun }[] = [
+  { id: "light", label: "Clair", icon: Sun },
+  { id: "dark", label: "Sombre", icon: Moon },
+  { id: "system", label: "Système", icon: Smartphone },
+];
 
 export function ProfilePage() {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const [theme, setTheme] = useThemePreference();
   const logout = async () => {
     await api("/auth/logout", { method: "POST" });
     qc.clear();
@@ -23,11 +31,30 @@ export function ProfilePage() {
           <div className="truncate text-sm text-ink-muted">{me?.email}</div>
         </div>
       </section>
+      <section className="card p-5">
+        <h2 className="font-semibold">Apparence</h2>
+        <p className="mt-0.5 text-sm text-ink-muted">« Système » suit le mode clair ou sombre de ton téléphone.</p>
+        <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-mint-50 p-1 text-sm font-medium" role="radiogroup" aria-label="Apparence">
+          {THEMES.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={theme === id}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
+                theme === id ? "bg-surface text-forest shadow-soft dark:bg-forest/15" : "text-ink-muted"
+              }`}
+              onClick={() => setTheme(id)}
+            >
+              <Icon className="size-4" /> {label}
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="card p-5 text-sm text-ink-muted">
         <h2 className="mb-1 font-semibold text-ink">Installer l'app</h2>
         Sur iPhone : bouton Partager puis « Sur l'écran d'accueil ». Sur Android : menu ⋮ puis « Installer l'application ».
       </section>
-      <button className="btn w-full bg-white text-danger" onClick={logout}>
+      <button className="btn w-full bg-surface text-danger" onClick={logout}>
         <LogOut className="size-4" /> Se déconnecter
       </button>
     </div>

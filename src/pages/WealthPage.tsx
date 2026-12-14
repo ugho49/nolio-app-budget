@@ -14,13 +14,14 @@ import { EmptyState } from "../components/Mascot";
 import { BalanceChart } from "../components/BalanceChart";
 import { AccountIcon } from "../components/BrandIcon";
 
+// Variables CSS (index.css) : les teintes changent en mode sombre.
 const GROUP_COLORS: Record<AssetGroup, string> = {
-  cash: "#8CCFB0",
-  savings: "#E9B96E",
-  investments: "#183D32",
-  real_estate: "#5E9C82",
-  other: "#B9BDB5",
-  debts: "#C4553C",
+  cash: "var(--chart-cash)",
+  savings: "var(--chart-savings)",
+  investments: "var(--chart-investments)",
+  real_estate: "var(--chart-real-estate)",
+  other: "var(--chart-other)",
+  debts: "var(--chart-debts)",
 };
 
 export function WealthPage() {
@@ -89,7 +90,7 @@ export function WealthPage() {
               <div className="text-ink-muted">Actifs</div>
               <Money cents={data.assetsCents} round className="text-lg font-semibold" />
             </div>
-            <div className="rounded-2xl bg-[#fbeee9] p-3">
+            <div className="rounded-2xl bg-danger-50 p-3">
               <div className="text-ink-muted">Dettes</div>
               <Money cents={data.debtsCents} round className="text-lg font-semibold" />
             </div>

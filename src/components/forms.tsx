@@ -297,7 +297,7 @@ export function DebitForm({
                 setCategoryTouched(true);
               }}
               className={`rounded-full border px-3 py-1.5 text-sm ${
-                category === c ? "border-mint bg-mint-100 text-forest" : "border-line bg-white text-ink-muted"
+                category === c ? "border-mint bg-mint-100 text-forest" : "border-line bg-surface text-ink-muted"
               }`}
             >
               {CATEGORY_LABELS[c]}
@@ -312,7 +312,7 @@ export function DebitForm({
       )}
       <div className="flex gap-3 pt-1">
         {onDelete && (
-          <button type="button" className="btn bg-white text-danger" onClick={onDelete} disabled={pending}>
+          <button type="button" className="btn bg-surface text-danger" onClick={onDelete} disabled={pending}>
             Supprimer
           </button>
         )}
@@ -441,7 +441,7 @@ export function AccountForm({
                 if (isNew) setTrackDebits(k === "checking" || k === "joint");
               }}
               className={`rounded-full border px-3 py-1.5 text-sm ${
-                kind === k ? "border-forest bg-forest text-cream" : "border-line bg-white text-ink-muted"
+                kind === k ? "border-forest bg-forest text-cream" : "border-line bg-surface text-ink-muted"
               }`}
             >
               {ACCOUNT_KIND_LABELS[k]}
@@ -469,7 +469,7 @@ export function AccountForm({
         </div>
       )}
       {canTrackDebits(kind) && (
-        <label className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
+        <label className="flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3">
           <span>
             <span className="block font-medium">Suivi des prélèvements</span>
             <span className="text-sm text-ink-muted">
@@ -488,7 +488,7 @@ export function AccountForm({
       )}
       <div className="flex gap-3 pt-1">
         {onDelete && (
-          <button type="button" className="btn bg-white text-danger" onClick={onDelete} disabled={pending}>
+          <button type="button" className="btn bg-surface text-danger" onClick={onDelete} disabled={pending}>
             Archiver
           </button>
         )}
@@ -906,7 +906,7 @@ export function LoanForm({
         Enregistrer
       </button>
       {onDelete && (
-        <button type="button" className="btn w-full bg-white text-danger" onClick={onDelete} disabled={pending}>
+        <button type="button" className="btn w-full bg-surface text-danger" onClick={onDelete} disabled={pending}>
           Ne plus calculer automatiquement
         </button>
       )}

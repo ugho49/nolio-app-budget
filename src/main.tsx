@@ -11,6 +11,9 @@ import { AccountDetailPage } from "./pages/AccountDetailPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { LoginPage } from "./pages/LoginPage";
 import { UpdatePrompt } from "./components/UpdatePrompt";
+import { watchSystemTheme } from "./lib/theme";
+
+watchSystemTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true } },

@@ -311,7 +311,7 @@ export function AccountDetailPage() {
                   Réactiver le suivi
                 </button>
               )}
-              <button className="btn gap-1.5 bg-white text-danger" onClick={() => setSheet("delete-debits")}>
+              <button className="btn gap-1.5 bg-surface text-danger" onClick={() => setSheet("delete-debits")}>
                 <Trash2 className="size-4" /> Supprimer les prélèvements
               </button>
             </div>
@@ -535,7 +535,7 @@ function DeleteDebitsConfirm({
       <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
         Cette action est définitive : ils ne pourront pas être récupérés.
       </p>
-      <label className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3">
+      <label className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3">
         <input
           type="checkbox"
           className="size-5 shrink-0 accent-danger"
@@ -545,12 +545,12 @@ function DeleteDebitsConfirm({
         <span>Je veux supprimer définitivement ces prélèvements</span>
       </label>
       <div className="flex gap-3 pt-1">
-        <button type="button" className="btn flex-1 bg-white" onClick={onCancel}>
+        <button type="button" className="btn flex-1 bg-surface" onClick={onCancel}>
           Annuler
         </button>
         <button
           type="button"
-          className="btn flex-1 bg-danger text-white disabled:opacity-40"
+          className="btn flex-1 bg-danger text-white dark:text-cream disabled:opacity-40"
           disabled={!sure || pending}
           onClick={onConfirm}
         >
@@ -655,7 +655,7 @@ function KeepImport({ accountId, onDone }: { accountId: string; onDone: () => vo
         onChange={(e) => setText(e.target.value)}
       />
       {text.trim() && (
-        <div className="rounded-2xl bg-white p-3 text-sm">
+        <div className="rounded-2xl bg-surface p-3 text-sm">
           <div className="font-medium">
             {parsed.lines.length} ligne{parsed.lines.length > 1 ? "s" : ""} reconnue{parsed.lines.length > 1 ? "s" : ""}
             {parsed.lines.length > 0 && (

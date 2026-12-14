@@ -20,8 +20,8 @@ import {
   type Quote,
 } from "../../shared/portfolio";
 
-/** Couleurs des lignes dans la barre de répartition (charte : forest, mint, gold et nuances). */
-const LINE_COLORS = ["#183d32", "#8ccfb0", "#e9b96e", "#2f6b57", "#c9a063", "#5f9c84", "#a9d9c3", "#7a5a2e"];
+/** Couleurs des lignes dans la barre de répartition (charte : forest, mint, gold et nuances), en variables CSS pour le mode sombre. */
+const LINE_COLORS = Array.from({ length: 8 }, (_, i) => `var(--chart-${i + 1})`);
 export const lineColor = (i: number) => LINE_COLORS[i % LINE_COLORS.length];
 
 const centsToInput = (c: number | null | undefined) =>
@@ -137,12 +137,12 @@ export function PortfolioCard({
             {formatPct(s.dayChangePct)}
           </span>
         </Stat>
-        <button className="-m-1 rounded-xl p-1 text-left hover:bg-black/5" onClick={onSettings}>
+        <button className="-m-1 rounded-xl p-1 text-left hover:bg-ink/5" onClick={onSettings}>
           <Stat label="Liquidités" sub="toucher pour modifier">
             <span className="tabular">{formatCents(s.cashCents)}</span>
           </Stat>
         </button>
-        <button className="-m-1 rounded-xl p-1 text-left hover:bg-black/5" onClick={onSettings}>
+        <button className="-m-1 rounded-xl p-1 text-left hover:bg-ink/5" onClick={onSettings}>
           {s.performanceCents != null ? (
             <Stat label="Depuis l'ouverture" sub={`${formatCents(portfolio.contributionsCents!, { round: true })} versés`}>
               <Gain cents={s.performanceCents} />
@@ -175,7 +175,7 @@ export function PortfolioCard({
       )}
 
       <div className="px-5 pt-4">
-        <div className="flex h-3 overflow-hidden rounded-full bg-line" aria-hidden>
+        <div className="flex h-3 overflow-hidden rounded-full bg-line dark:bg-ink-muted/40" aria-hidden>
           {s.lines.map((l, i) => (
             <div key={l.position.id} style={{ width: `${l.weight * 100}%`, background: lineColor(i) }} />
           ))}
@@ -209,7 +209,7 @@ export function PortfolioCard({
         ))}
         {s.cashCents !== 0 && (
           <li className="flex items-center gap-3 px-4 py-3">
-            <span className="size-2.5 shrink-0 rounded-full bg-line" />
+            <span className="size-2.5 shrink-0 rounded-full bg-line dark:bg-ink-muted/40" />
             <span className="min-w-0 flex-1">
               <span className="font-medium">Liquidités</span>
               <span className="block text-xs text-ink-muted tabular">
@@ -402,7 +402,7 @@ export function PositionForm({
           <button
             key={m}
             type="button"
-            className={`rounded-xl py-2 ${(m === "manual") === manual ? "bg-white shadow-soft text-forest" : "text-ink-muted"}`}
+            className={`rounded-xl py-2 ${(m === "manual") === manual ? "bg-surface shadow-soft text-forest dark:bg-forest/15" : "text-ink-muted"}`}
             onClick={() => setManual(m === "manual")}
           >
             {m === "auto" ? "Cours automatique" : "Cours manuel"}
@@ -416,7 +416,7 @@ export function PositionForm({
             Titre
           </label>
           {symbol && !query ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
               <Check className="size-4 shrink-0 text-forest" />
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-1 font-medium">{name}</span>
@@ -445,7 +445,7 @@ export function PositionForm({
             </div>
           )}
           {query.trim().length >= 2 && (
-            <ul className="mt-2 divide-y divide-line/70 overflow-hidden rounded-2xl border border-line bg-white">
+            <ul className="mt-2 divide-y divide-line/70 overflow-hidden rounded-2xl border border-line bg-surface">
               {results.isFetching && !results.data && <li className="px-4 py-3 text-sm text-ink-muted">Recherche…</li>}
               {results.data?.length === 0 && (
                 <li className="px-4 py-3 text-sm text-ink-muted">

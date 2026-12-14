@@ -73,16 +73,27 @@ const TILE = "grid size-10 shrink-0 place-items-center overflow-hidden rounded-2
 
 /** Texte foncé sur les couleurs claires (Wise, Spotify…), blanc sinon. */
 function isLight(hex: string) {
+  return luminance(hex) > 160;
+}
+
+function luminance(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  return 0.299 * r + 0.587 * g + 0.114 * b > 160;
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+/** Couleurs proches du fond sombre de l'app. */
+function isDark(hex: string) {
+  return luminance(hex) < 70;
 }
 
 export function BrandTile({ brand, className = "" }: { brand: Brand; className?: string }) {
   const glyph = GLYPHS[brand.id];
   const fg = isLight(brand.color) ? "#252a28" : "#ffffff";
+  // Logos très foncés (Revolut, Uber, Apple…) : un liseré clair les détache du fond sombre.
+  const edge = isDark(brand.color) ? "dark:ring-1 dark:ring-inset dark:ring-white/20" : "";
   return (
-    <span className={`${TILE} ${className}`} style={{ background: brand.color, color: fg }} title={brand.name} aria-hidden>
+    <span className={`${TILE} ${edge} ${className}`} style={{ background: brand.color, color: fg }} title={brand.name} aria-hidden>
       {glyph ? (
         <svg viewBox="0 0 24 24" className="size-5" fill="currentColor">
           <path d={glyph.path} />
@@ -184,7 +195,7 @@ export function IconField({
   return (
     <div>
       <span className="label">Icône</span>
-      <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3">
+      <div className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3">
         {preview(value)}
         <span className="min-w-0 flex-1 text-sm text-ink-muted">
           {value ? "Image perso" : guessed ? `Automatique : ${guessed.name}` : "Automatique"}

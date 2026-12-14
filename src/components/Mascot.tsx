@@ -31,3 +31,18 @@ export function EmptyState({
     </div>
   );
 }
+
+/**
+ * Logo texte « nolio » : l'image sert de masque et prend la couleur « forest » du thème
+ * (vert foncé en clair, vert pâle en sombre).
+ */
+export function Wordmark({ className = "" }: { className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label="nolio"
+      className={`aspect-[600/225] bg-forest ${className}`}
+      style={{ mask: "url(/brand/wordmark.png) center / contain no-repeat", WebkitMask: "url(/brand/wordmark.png) center / contain no-repeat" }}
+    />
+  );
+}
