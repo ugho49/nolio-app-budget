@@ -4,6 +4,7 @@ import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, INSTITUTION_SUGGESTIONS, type Accou
 import { parseAmountToCents } from "../../shared/money";
 import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
 import type { Account } from "../../shared/types";
+import { AccountIcon, DebitIcon, IconField } from "./BrandIcon";
 
 const centsToInput = (c: number | undefined) =>
   c === undefined ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
@@ -35,10 +36,14 @@ const amountError = (raw: string, cents: number | null) =>
 
 export type DebitFormValue = {
   label: string;
+  /** Petite ligne de détail facultative. */
+  note?: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
   amountCents: number;
   category: Category;
+  /** Icône envoyée par l'utilisateur (null = automatique). */
+  iconId?: string | null;
   /** Récurrent : fréquence et première échéance. */
   intervalMonths?: number;
   startMonth?: string;
@@ -73,11 +78,13 @@ export function DebitForm({
   const thisMonth = currentMonth();
   const baseMonth = defaultMonth && defaultMonth > thisMonth ? defaultMonth : thisMonth;
   const [label, setLabel] = useState(initial?.label ?? "");
+  const [note, setNote] = useState(initial?.note ?? "");
   const [day, setDay] = useState(initial?.dayOfMonth ? String(initial.dayOfMonth) : "");
   const [lastDay, setLastDay] = useState(initial?.lastDay ?? false);
   const [amount, setAmount] = useState(centsToInput(initial?.amountCents));
   const [category, setCategory] = useState<Category>(initial?.category ?? "autre");
   const [categoryTouched, setCategoryTouched] = useState(!!initial?.category);
+  const [iconId, setIconId] = useState<string | null>(initial?.iconId ?? null);
   const [intervalMonths, setIntervalMonths] = useState(initial?.intervalMonths ?? 1);
   const [startMonth, setStartMonth] = useState(initial?.startMonth ?? baseMonth);
   const [dated, setDated] = useState(initial ? initial.month != null : true);
@@ -113,10 +120,12 @@ export function DebitForm({
         if (!valid) return errs.submitAttempt();
         const base = {
           label: label.trim(),
+          note: note.trim() || null,
           dayOfMonth: showDay && !lastDay ? dayNum : null,
           lastDay: showDay && lastDay,
           amountCents: amountCents!,
           category,
+          iconId,
         };
         if (mode === "recurring") onSubmit({ ...base, intervalMonths, startMonth });
         else if (mode === "one_off") onSubmit({ ...base, month: dated ? month : null });
@@ -227,6 +236,19 @@ export function DebitForm({
           )}
         </div>
       )}
+      <div>
+        <label className="label" htmlFor="note">
+          Détail <span className="font-normal">(optionnel)</span>
+        </label>
+        <input
+          id="note"
+          className="field"
+          maxLength={140}
+          placeholder="Fibre + mobile, échéance 3/10, réf. contrat…"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
       {mode === "recurring" && (
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -300,6 +322,13 @@ export function DebitForm({
           ))}
         </div>
       </div>
+      <IconField
+        value={iconId}
+        onChange={setIconId}
+        guessKind="any"
+        guessText={label}
+        preview={(id) => <DebitIcon label={label} category={category} iconId={id} />}
+      />
       <div className="flex gap-3 pt-1">
         {onDelete && (
           <button type="button" className="btn bg-white text-danger" onClick={onDelete} disabled={pending}>
@@ -327,6 +356,7 @@ export type AccountFormValue = {
   kind: AccountKind;
   balanceCents?: number;
   trackDebits: boolean;
+  iconId: string | null;
 };
 
 export function AccountForm({
@@ -347,6 +377,7 @@ export function AccountForm({
   const [kind, setKind] = useState<AccountKind>((initial?.kind as AccountKind) ?? "checking");
   const [balance, setBalance] = useState("");
   const [trackDebits, setTrackDebits] = useState(initial?.trackDebits ?? kind === "checking");
+  const [iconId, setIconId] = useState<string | null>(initial?.iconId ?? null);
   const isNew = !initial?.id;
   const balanceCents = balance ? parseAmountToCents(balance) : undefined;
   const errs = useShowErrors();
@@ -369,6 +400,7 @@ export function AccountForm({
           institution: institution.trim(),
           kind,
           trackDebits,
+          iconId,
           ...(isNew && balanceCents != null ? { balanceCents } : {}),
         });
       }}
@@ -450,6 +482,13 @@ export function AccountForm({
           {bad("balance") && <FieldError id="balance-error">{errors.balance}</FieldError>}
         </div>
       )}
+      <IconField
+        value={iconId}
+        onChange={setIconId}
+        guessKind="bank"
+        guessText={institution}
+        preview={(id) => <AccountIcon institution={institution} kind={kind} iconId={id} />}
+      />
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
         <span>
           <span className="block font-medium">Suivi des prélèvements</span>

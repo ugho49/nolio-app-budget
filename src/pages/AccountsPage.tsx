@@ -10,6 +10,7 @@ import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
 import { AccountForm, type AccountFormValue } from "../components/forms";
 import { EmptyState } from "../components/Mascot";
+import { AccountIcon } from "../components/BrandIcon";
 
 export function AccountsPage() {
   const { data, isPending } = useAccounts();
@@ -50,6 +51,7 @@ export function AccountsPage() {
               {accounts.map((a) => (
                 <li key={a.id}>
                   <Link to={`/comptes/${a.id}`} className="flex items-center gap-3 px-5 py-3">
+                    <AccountIcon institution={a.institution} kind={a.kind} iconId={a.iconId} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 font-medium">
                         <span className="truncate">{a.name}</span>

@@ -16,10 +16,19 @@ const lastDayRule: [
 
 const debitFields = z.object({
   label: z.string().trim().min(1).max(120),
+  /** Chaîne vide = pas de détail. */
+  note: z
+    .string()
+    .trim()
+    .max(140)
+    .transform((v) => v || null)
+    .nullable()
+    .optional(),
   dayOfMonth: z.number().int().min(1).max(31).nullable(),
   lastDay: z.boolean().optional(),
   amountCents: z.number().int(),
   category: z.enum(CATEGORIES),
+  iconId: z.string().uuid().nullable().optional(),
 });
 
 export const accountInput = z.object({
@@ -29,6 +38,7 @@ export const accountInput = z.object({
   balanceCents: z.number().int().optional(),
   trackDebits: z.boolean().optional(),
   color: z.string().max(20).nullable().optional(),
+  iconId: z.string().uuid().nullable().optional(),
   position: z.number().int().optional(),
 });
 export const accountPatch = accountInput.omit({ balanceCents: true }).partial();

@@ -12,6 +12,8 @@ export type Account = {
   balanceUpdatedAt: string | null;
   trackDebits: boolean;
   color: string | null;
+  /** Icône envoyée par l'utilisateur (sinon icône devinée). */
+  iconId: string | null;
   position: number;
 };
 
@@ -19,10 +21,13 @@ export type RecurringDebit = {
   id: string;
   accountId: string;
   label: string;
+  /** Petite ligne de détail facultative. */
+  note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
   amountCents: number;
   category: Category;
+  iconId: string | null;
   intervalMonths: number;
   startMonth: string;
   active: boolean;
@@ -34,10 +39,12 @@ export type MonthEntry = {
   month: string;
   recurringId: string | null;
   label: string;
+  note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
   amountCents: number;
   category: Category;
+  iconId: string | null;
   kind: "recurring" | "one_off";
   doneAt: string | null;
 };

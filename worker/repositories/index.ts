@@ -1,5 +1,6 @@
 import type { Db } from "../db/client";
 import { accountsRepository } from "./accounts.repository";
+import { iconsRepository } from "./icons.repository";
 import { monthEntriesRepository } from "./month-entries.repository";
 import { recurringDebitsRepository } from "./recurring-debits.repository";
 
@@ -18,6 +19,7 @@ export function createRepositories(db: Db, userId: string) {
     accounts: accountsRepository(db, userId),
     recurring: recurringDebitsRepository(db, userId),
     entries: monthEntriesRepository(db, userId),
+    icons: iconsRepository(db, userId),
   };
 }
 

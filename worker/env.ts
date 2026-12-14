@@ -5,6 +5,8 @@ import type { User } from "../shared/types";
 export type Env = {
   HYPERDRIVE: Hyperdrive;
   ASSETS: Fetcher;
+  /** Bucket R2 des icônes envoyées par les utilisateurs. */
+  ICONS: R2Bucket;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   /** Liste d'emails autorisés, séparés par des virgules. Vide = tout compte Google. */

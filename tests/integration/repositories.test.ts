@@ -3,7 +3,7 @@ import { inArray } from "drizzle-orm";
 import { createDb, schema } from "../../worker/db/client";
 import { createRepositories, usersRepository, type Repositories } from "../../worker/repositories";
 import { loadMonth } from "../../worker/services/months.service";
-import { createRecurring } from "../../worker/services/recurring.service";
+import { createRecurring, updateRecurring } from "../../worker/services/recurring.service";
 import { currentMonth, shiftMonth } from "../../shared/month";
 
 // Tests contre un vrai Postgres migré (la CI en fournit un) : `DATABASE_URL=… bun run test`.
@@ -80,6 +80,39 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     // Et Alice voit toujours tout, intact.
     expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.name).toBe("Courant");
     expect((await alice.entries.listForMonth(thisMonth)).map((e) => e.id)).toContain(entry!.id);
+  });
+
+  it("isolates icons and copies a template's icon to its month lines", async () => {
+    const icon = await alice.icons.create({ contentType: "image/webp", sizeBytes: 1234 });
+    expect(alice.icons.objectKey(icon.id)).toContain(icon.id);
+    expect(bob.icons.objectKey(icon.id)).not.toBe(alice.icons.objectKey(icon.id));
+    expect(await alice.icons.exists(icon.id)).toBe(true);
+    expect(await bob.icons.exists(icon.id)).toBe(false);
+    expect(await bob.icons.get(icon.id)).toBeNull();
+    expect(await bob.icons.delete(icon.id)).toBe(false);
+
+    const account = await newAccount(alice);
+    const template = await createRecurring(
+      alice,
+      account.id,
+      { label: "Netflix", dayOfMonth: 3, amountCents: 1399, category: "abonnements", iconId: icon.id },
+      TZ,
+    );
+    expect(template?.iconId).toBe(icon.id);
+    const { entries } = await loadMonth(alice, thisMonth, TZ);
+    const line = entries.find((e) => e.recurringId === template!.id);
+    expect(line?.iconId).toBe(icon.id);
+    expect(line?.note).toBeNull();
+    // Le détail d'un modèle suit sur ses lignes pas encore passées.
+    await updateRecurring(alice, template!.id, { note: "Abonnement Premium" }, TZ);
+    const updated = (await alice.entries.listForMonth(thisMonth)).find((e) => e.id === line!.id);
+    expect(updated?.note).toBe("Abonnement Premium");
+
+    // Supprimer l'icône fait repasser comptes, modèles et lignes à l'icône automatique.
+    await alice.accounts.update(account.id, { iconId: icon.id });
+    expect(await alice.icons.delete(icon.id)).toBe(true);
+    expect((await alice.recurring.get(template!.id))?.iconId).toBeNull();
+    expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.iconId).toBeNull();
   });
 
   it("opens months with a quarterly template only where it falls", async () => {

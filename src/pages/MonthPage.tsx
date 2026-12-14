@@ -3,11 +3,11 @@ import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { api } from "../lib/api";
-import { createDebit, dayText, entryToForm, updateEntry as patchEntry } from "../lib/debits";
+import { createDebit, entryToForm, scheduleText, updateEntry as patchEntry } from "../lib/debits";
 import { useInvalidateAll, useMonth, useToggleEntry } from "../lib/queries";
 import { currentMonth, effectiveDay, monthLabel, shiftMonth, todayDay } from "../../shared/month";
 import type { MonthEntry, MonthView } from "../../shared/types";
-import { CategoryIcon } from "../components/CategoryIcon";
+import { AccountIcon, DebitIcon } from "../components/BrandIcon";
 import { Money } from "../components/Money";
 import { Ring } from "../components/Ring";
 import { Sheet } from "../components/Sheet";
@@ -217,9 +217,12 @@ function AccountBlock({
   return (
     <section className="card overflow-hidden">
       <div className="flex items-end justify-between gap-3 px-5 pt-4 pb-3">
-        <div className="min-w-0">
-          <div className="text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
-          <h3 className="truncate font-semibold">{account.name}</h3>
+        <div className="flex min-w-0 items-center gap-3">
+          <AccountIcon institution={account.institution} kind={account.kind} iconId={account.iconId} />
+          <div className="min-w-0">
+            <div className="truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
+            <h3 className="truncate font-semibold">{account.name}</h3>
+          </div>
         </div>
         <div className="flex items-end gap-2">
           <div className="text-right text-sm">
@@ -259,13 +262,14 @@ function AccountBlock({
                   {isDone && <Check className="size-4" strokeWidth={3} />}
                 </button>
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onEdit(e)}>
-                  <CategoryIcon category={e.category} className={isDone ? "opacity-50" : ""} />
+                  <DebitIcon label={e.label} category={e.category} iconId={e.iconId} className={isDone ? "opacity-50" : ""} />
                   <span className={`min-w-0 flex-1 ${isDone ? "text-ink-muted line-through decoration-ink/30" : ""}`}>
                     <span className="block truncate font-medium">{e.label}</span>
-                    <span className="text-xs text-ink-muted">
-                      <span className="whitespace-nowrap">{dayText(e, day)}</span>
-                      {e.kind === "one_off" && <span className="ml-2 rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
-                      {late && <span className="ml-2 text-[#a87a2c]">pas encore passé</span>}
+                    {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+                      <span className="whitespace-nowrap">{scheduleText(month, day, isDone)}</span>
+                      {e.kind === "one_off" && <span className="rounded-full bg-gold-100 px-2 py-0.5">unique</span>}
+                      {late && <span className="text-[#a87a2c]">pas encore passé</span>}
                     </span>
                   </span>
                   <Money cents={e.amountCents} className={`font-semibold ${isDone ? "text-ink-muted" : ""}`} />

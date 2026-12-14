@@ -1,14 +1,16 @@
 import { api } from "./api";
 import type { DebitFormValue } from "../components/forms";
 import type { MonthEntry } from "../../shared/types";
-import { currentMonth } from "../../shared/month";
+import { currentMonth, fullDateLabel, todayDay } from "../../shared/month";
 
 const fields = (v: DebitFormValue) => ({
   label: v.label,
+  note: v.note ?? null,
   dayOfMonth: v.dayOfMonth,
   lastDay: v.lastDay,
   amountCents: v.amountCents,
   category: v.category,
+  iconId: v.iconId ?? null,
 });
 
 /** Crée un prélèvement récurrent (modèle) ou unique (ligne du mois choisi, ou du mois courant si date inconnue). */
@@ -34,8 +36,14 @@ export function entryToForm(e: MonthEntry): Partial<DebitFormValue> {
   return { ...e, month: e.kind === "one_off" && (e.dayOfMonth || e.lastDay) ? e.month : null };
 }
 
-/** "le 15", "fin de mois", "date inconnue". */
-export function dayText(e: { dayOfMonth: number | null; lastDay: boolean }, effective: number | null) {
-  if (e.lastDay) return "fin de mois";
-  return effective ? `le ${effective}` : "date inconnue";
+/**
+ * Date complète d'une ligne du mois : "prévu le lundi 21 décembre", "prévu aujourd'hui, lundi 14 décembre",
+ * "le vendredi 5 décembre" une fois passée, "date inconnue" sans date.
+ */
+export function scheduleText(month: string, day: number | null, done: boolean): string {
+  if (day === null) return "date inconnue";
+  const date = fullDateLabel(month, day);
+  if (done) return `le ${date}`;
+  if (month === currentMonth() && day === todayDay()) return `prévu aujourd'hui, ${date}`;
+  return `prévu le ${date}`;
 }

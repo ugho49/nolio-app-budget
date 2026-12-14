@@ -9,22 +9,26 @@ export type NewOneOff = {
   accountId: string;
   month: string;
   label: string;
+  note?: string | null;
   dayOfMonth: number | null;
   lastDay?: boolean;
   amountCents: number;
   category: Category;
+  iconId?: string | null;
   done?: boolean;
 };
 export type EntryPatch = Partial<{
   month: string;
   label: string;
+  note: string | null;
   dayOfMonth: number | null;
   lastDay: boolean;
   amountCents: number;
   category: Category;
+  iconId: string | null;
   done: boolean;
 }>;
-type TemplateFields = Partial<Pick<RecurringRow, "label" | "dayOfMonth" | "lastDay" | "amountCents" | "category">>;
+type TemplateFields = Partial<Pick<RecurringRow, "label" | "note" | "dayOfMonth" | "lastDay" | "amountCents" | "category" | "iconId">>;
 
 export function toEntry(e: EntryRow): MonthEntry {
   return {
@@ -33,10 +37,12 @@ export function toEntry(e: EntryRow): MonthEntry {
     month: e.month,
     recurringId: e.recurringId,
     label: e.label,
+    note: e.note,
     dayOfMonth: e.dayOfMonth,
     lastDay: e.lastDay,
     amountCents: e.amountCents,
     category: e.category as Category,
+    iconId: e.iconId,
     kind: e.kind as MonthEntry["kind"],
     doneAt: e.doneAt?.toISOString() ?? null,
   };
@@ -135,10 +141,12 @@ export function monthEntriesRepository(db: Db, userId: string) {
               month,
               recurringId: tpl.id,
               label: tpl.label,
+              note: tpl.note,
               dayOfMonth: tpl.dayOfMonth,
               lastDay: tpl.lastDay,
               amountCents: tpl.amountCents,
               category: tpl.category,
+              iconId: tpl.iconId,
               kind: "recurring",
             })),
           ),

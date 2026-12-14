@@ -11,6 +11,7 @@ export type NewAccount = {
   balanceCents?: number;
   trackDebits?: boolean;
   color?: string | null;
+  iconId?: string | null;
   position?: number;
 };
 export type AccountPatch = Partial<Omit<NewAccount, "balanceCents">>;
@@ -25,6 +26,7 @@ export function toAccount(a: AccountRow): Account {
     balanceUpdatedAt: a.balanceUpdatedAt?.toISOString() ?? null,
     trackDebits: a.trackDebits,
     color: a.color,
+    iconId: a.iconId,
     position: a.position,
   };
 }

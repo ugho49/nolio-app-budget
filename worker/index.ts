@@ -6,6 +6,7 @@ import type { AppEnv } from "./env";
 import { authRoutes, requireUser } from "./auth";
 import { accountRoutes, recurringRoutes } from "./routes/accounts";
 import { entryRoutes, monthRoutes } from "./routes/months";
+import { iconRoutes } from "./routes/icons";
 import { networthRoutes } from "./routes/networth";
 
 const api = new Hono<AppEnv>()
@@ -28,7 +29,8 @@ const api = new Hono<AppEnv>()
   .route("/recurring", recurringRoutes)
   .route("/months", monthRoutes)
   .route("/entries", entryRoutes)
-  .route("/networth", networthRoutes);
+  .route("/networth", networthRoutes)
+  .route("/icons", iconRoutes);
 
 const app = new Hono<AppEnv>()
   .use(secureHeaders())

@@ -3,14 +3,14 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronLeft, ClipboardPaste, Pencil, Plus } from "lucide-react";
 import { api } from "../lib/api";
-import { createDebit, dayText, entryToForm, updateEntry } from "../lib/debits";
+import { createDebit, entryToForm, scheduleText, updateEntry } from "../lib/debits";
 import { useAccounts, useInvalidateAll, useRecurring, useUpcoming } from "../lib/queries";
 import { ACCOUNT_KIND_LABELS, type AccountKind } from "../../shared/accounts";
 import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
-import { currentMonth, effectiveDay, INTERVAL_LABELS, monthLabel, monthShortLabel, nextOccurrence } from "../../shared/month";
+import { currentMonth, effectiveDay, INTERVAL_LABELS, monthShortLabel, nextOccurrence } from "../../shared/month";
 import type { MonthEntry, RecurringDebit } from "../../shared/types";
-import { CategoryIcon } from "../components/CategoryIcon";
+import { AccountIcon, DebitIcon } from "../components/BrandIcon";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
 import { AccountForm, BalanceForm, DebitForm, type AccountFormValue, type DebitFormValue } from "../components/forms";
@@ -97,10 +97,13 @@ export function AccountDetailPage() {
       </Link>
       <section className="card p-5">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
-            <h1 className="text-xl font-semibold">{account.name}</h1>
-            <div className="text-sm text-ink-muted">{ACCOUNT_KIND_LABELS[account.kind as AccountKind]}</div>
+          <div className="flex min-w-0 items-center gap-3">
+            <AccountIcon institution={account.institution} kind={account.kind} iconId={account.iconId} />
+            <div className="min-w-0">
+              <div className="truncate text-xs font-medium tracking-wide text-ink-muted uppercase">{account.institution}</div>
+              <h1 className="truncate text-xl font-semibold">{account.name}</h1>
+              <div className="text-sm text-ink-muted">{ACCOUNT_KIND_LABELS[account.kind as AccountKind]}</div>
+            </div>
           </div>
           <button className="btn-ghost p-2" onClick={() => setSheet("edit")} aria-label="Modifier le compte">
             <Pencil className="size-4" />
@@ -152,9 +155,10 @@ export function AccountDetailPage() {
                     <span className="w-7 text-center text-sm font-semibold text-ink-muted tabular">
                       {d.lastDay ? "fin" : (d.dayOfMonth ?? "–")}
                     </span>
-                    <CategoryIcon category={d.category} />
+                    <DebitIcon label={d.label} category={d.category} iconId={d.iconId} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{d.label}</span>
+                      {d.note && <span className="block truncate text-sm text-ink-muted">{d.note}</span>}
                       {(d.intervalMonths > 1 || d.startMonth > thisMonth) && (
                         <span className="block truncate text-xs text-ink-muted">
                           {[
@@ -204,11 +208,12 @@ export function AccountDetailPage() {
                 return (
                   <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
                     <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingEntry(e)}>
-                      <CategoryIcon category={e.category} />
+                      <DebitIcon label={e.label} category={e.category} iconId={e.iconId} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{e.label}</span>
+                        {e.note && <span className="block truncate text-sm text-ink-muted">{e.note}</span>}
                         <span className="text-xs text-ink-muted">
-                          {dated ? `${monthLabel(e.month).toLowerCase()} · ${dayText(e, effectiveDay(e, e.month))}` : "date inconnue"}
+                          {dated ? scheduleText(e.month, effectiveDay(e, e.month), false) : "date inconnue"}
                         </span>
                       </span>
                       <Money cents={e.amountCents} className="font-semibold" />
