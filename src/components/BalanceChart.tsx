@@ -123,7 +123,7 @@ export function BalanceChart({
         ) : (
           series.length > 1 &&
           delta !== 0 && (
-            <span className={delta > 0 ? "text-forest" : "text-danger"}>
+            <span className={delta > 0 ? "text-gain" : "text-danger"}>
               {delta > 0 ? "+" : ""}
               {formatCents(delta, { round: true })}{" "}
               <span className="font-normal text-ink-muted">
