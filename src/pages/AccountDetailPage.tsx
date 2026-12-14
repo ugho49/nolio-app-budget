@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ClipboardPaste, Pencil, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import { createDebit, entryToForm, scheduleText, updateEntry } from "../lib/debits";
-import { qk, useAccounts, useInvalidateAll, useLoan, usePortfolio, useRecurring, useUpcoming } from "../lib/queries";
+import { qk, useAccounts, useBalanceHistory, useInvalidateAll, useLoan, usePortfolio, useRecurring, useUpcoming } from "../lib/queries";
 import { ACCOUNT_KIND_LABELS, type AccountKind } from "../../shared/accounts";
 import { parseKeepNote } from "../../shared/keep-import";
 import { formatCents } from "../../shared/money";
@@ -22,6 +22,7 @@ import {
 } from "../../shared/portfolio";
 import { lineColor, PortfolioCard, PortfolioSettingsForm, PositionDetail, PositionForm } from "../components/Portfolio";
 import { AccountIcon } from "../components/BrandIcon";
+import { BalanceChart } from "../components/BalanceChart";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
@@ -33,6 +34,7 @@ export function AccountDetailPage() {
   const accounts = useAccounts();
   const recurring = useRecurring(id);
   const upcoming = useUpcoming(id);
+  const history = useBalanceHistory(id);
   const invalidate = useInvalidateAll();
   const [sheet, setSheet] = useState<
     "edit" | "balance" | "loan" | "portfolio" | "add-position" | "add-recurring" | "add-one-off" | "import" | null
@@ -189,6 +191,16 @@ export function AccountDetailPage() {
           </div>
         </button>
       </section>
+
+      {history.data && (
+        <section className="card p-5">
+          <BalanceChart
+            title={account.kind === "loan" ? "Évolution du capital restant dû" : "Évolution du solde"}
+            points={history.data.map((p) => ({ date: p.date, cents: p.balanceCents }))}
+            emptyText="Solde inconnu pour l'instant : la courbe démarrera à ta première saisie."
+          />
+        </section>
+      )}
 
       {account.kind === "loan" && !loan.isPending && (
         <LoanCard terms={loan.data ?? null} onEdit={() => setSheet("loan")} />

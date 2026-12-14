@@ -58,6 +58,12 @@ export const accountRoutes = new Hono<AppEnv>()
     const account = await c.var.repos.accounts.updateBalance(c.req.param("id"), balanceCents, todayIn(c.var.user.timeZone));
     return account ? c.json(toAccount(account)) : c.json(notFound, 404);
   })
+  /** Soldes successifs du compte (un point par jour de saisie) ; 404 si le compte n'est pas à l'utilisateur. */
+  .get("/:id/history", async (c) => {
+    const id = c.req.param("id");
+    if (!(await c.var.repos.accounts.exists(id))) return c.json(notFound, 404);
+    return c.json(await c.var.repos.accounts.listBalanceHistory(id));
+  })
   .get("/:id/loan", async (c) => {
     const loan = await c.var.repos.loans.get(c.req.param("id"));
     return c.json(loan ? toLoanTerms(loan) : null);

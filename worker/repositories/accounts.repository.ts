@@ -155,6 +155,7 @@ export function accountsRepository(db: Db, userId: string) {
         .returning({ id: schema.accounts.id });
       return rows.length > 0;
     },
+    /** Tous les points d'historique de l'utilisateur, comptes archivés compris. */
     listSnapshots() {
       return db
         .select({
@@ -164,6 +165,22 @@ export function accountsRepository(db: Db, userId: string) {
         })
         .from(schema.balanceSnapshots)
         .where(eq(schema.balanceSnapshots.userId, userId));
+    },
+    /** Historique des soldes d'un compte (non archivé), du plus ancien au plus récent. */
+    listBalanceHistory(accountId: string) {
+      return db
+        .select({ date: schema.balanceSnapshots.date, balanceCents: schema.balanceSnapshots.balanceCents })
+        .from(schema.balanceSnapshots)
+        .innerJoin(schema.accounts, eq(schema.accounts.id, schema.balanceSnapshots.accountId))
+        .where(and(eq(schema.balanceSnapshots.userId, userId), own(accountId)))
+        .orderBy(asc(schema.balanceSnapshots.date));
+    },
+    /** Type et date d'archivage de tous les comptes, archivés compris : de quoi recalculer le patrimoine passé. */
+    listForHistory() {
+      return db
+        .select({ id: schema.accounts.id, kind: schema.accounts.kind, archivedAt: schema.accounts.archivedAt })
+        .from(schema.accounts)
+        .where(eq(schema.accounts.userId, userId));
     },
   };
 }

@@ -76,6 +76,8 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     expect(await bob.accounts.updateBalance(account.id, 1, "2026-12-01")).toBeNull();
     expect(await bob.accounts.archive(account.id)).toBe(false);
     expect(await bob.accounts.listSnapshots()).toEqual([]);
+    expect(await bob.accounts.listBalanceHistory(account.id)).toEqual([]);
+    expect((await bob.accounts.listForHistory()).map((a) => a.id)).not.toContain(account.id);
 
     expect(await bob.recurring.listForAccount(account.id)).toEqual([]);
     expect(await bob.recurring.get(template!.id)).toBeNull();
@@ -97,6 +99,21 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     // Et Alice voit toujours tout, intact.
     expect((await alice.accounts.listActive()).find((a) => a.id === account.id)?.name).toBe("Courant");
     expect((await alice.entries.listForMonth(thisMonth)).map((e) => e.id)).toContain(entry!.id);
+  });
+
+  it("keeps one balance per day in an account's history, oldest first, and hides it once archived", async () => {
+    const account = await newAccount(alice);
+    await alice.accounts.updateBalance(account.id, 2000, "2026-11-20");
+    await alice.accounts.updateBalance(account.id, 1000, "2026-10-01");
+    await alice.accounts.updateBalance(account.id, 2500, "2026-11-20");
+    expect(await alice.accounts.listBalanceHistory(account.id)).toEqual([
+      { date: "2026-10-01", balanceCents: 1000 },
+      { date: "2026-11-20", balanceCents: 2500 },
+    ]);
+    await alice.accounts.archive(account.id);
+    expect(await alice.accounts.listBalanceHistory(account.id)).toEqual([]);
+    const archived = (await alice.accounts.listForHistory()).find((a) => a.id === account.id);
+    expect(archived?.archivedAt).toBeInstanceOf(Date);
   });
 
   it("reorders accounts without touching another user's", async () => {
