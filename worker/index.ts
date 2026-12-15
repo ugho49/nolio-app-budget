@@ -51,17 +51,23 @@ const app = new Hono<AppEnv>()
   });
 
 /**
- * Cron Trigger (voir wrangler.jsonc) : après la clôture d'Euronext, valorise les portefeuilles
- * de chaque utilisateur au cours du jour, pour que l'historique du patrimoine ait un point même
- * sans ouvrir l'appli.
+ * Cron Trigger (voir wrangler.jsonc), chaque jour ouvré après la clôture d'Euronext : valorise les
+ * PEA / comptes-titres de chaque utilisateur au cours de clôture. Le solde et l'historique du
+ * patrimoine ont ainsi un point par jour de bourse, même sans ouvrir l'appli.
  */
 async function scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
   const { db, client } = createDb(env.HYPERDRIVE.connectionString);
   try {
     for (const user of await usersRepository(db).listForJobs()) {
-      const repos = createRepositories(db, user.id);
-      const { updated, failed } = await refreshQuotes(repos, yahooQuotes, todayIn(user.timeZone), { maxAgeMs: 60 * 60_000 });
-      if (updated || failed) console.log(`cours : ${updated} mis à jour, ${failed} en échec (${user.id})`);
+      try {
+        const repos = createRepositories(db, user.id);
+        // maxAgeMs 0 : on redemande toujours le cours, même consulté peu avant la clôture.
+        const { updated, failed } = await refreshQuotes(repos, yahooQuotes, todayIn(user.timeZone), { maxAgeMs: 0 });
+        if (updated || failed) console.log(`cours de clôture : ${updated} mis à jour, ${failed} en échec (${user.id})`);
+      } catch (err) {
+        // Un utilisateur en erreur ne doit pas priver les autres de leur valorisation du soir.
+        console.error(`cours de clôture en échec (${user.id})`, err);
+      }
     }
   } finally {
     ctx.waitUntil(client.end());
