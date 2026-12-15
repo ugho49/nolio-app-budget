@@ -17,6 +17,7 @@ import { Sheet } from "../components/Sheet";
 import { EmptyState, Mascot } from "../components/Mascot";
 import { DebitForm, type DebitFormValue } from "../components/forms";
 import { AddDebitChoice, type AddMode } from "../components/AddDebitChoice";
+import { MonthSkeleton } from "../components/Skeleton";
 
 type AccountWithEntries = MonthView["accounts"][number];
 
@@ -86,7 +87,7 @@ export function MonthPage() {
       </div>
 
       {isPending ? (
-        <div className="card h-40 animate-pulse" />
+        <MonthSkeleton />
       ) : !data || data.accounts.length === 0 ? (
         <EmptyState mood="thinking" title="Aucun compte suivi pour l'instant">
           Ajoute ton compte courant et active le suivi des prélèvements, ou importe ta note Google Keep.

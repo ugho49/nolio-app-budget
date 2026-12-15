@@ -2,7 +2,8 @@ import { NavLink, Outlet, Navigate } from "react-router";
 import { CalendarCheck, LayoutGrid, PieChart, UserRound } from "lucide-react";
 import { useMe } from "../lib/queries";
 import { ApiError } from "../lib/api";
-import { EmptyState, Mascot, Wordmark } from "./Mascot";
+import { EmptyState, Wordmark } from "./Mascot";
+import { Bone } from "./Skeleton";
 
 const TABS = [
   { to: "/", label: "Mois", icon: CalendarCheck },
@@ -13,13 +14,6 @@ const TABS = [
 
 export function Layout() {
   const me = useMe();
-  if (me.isPending) {
-    return (
-      <div className="grid min-h-dvh place-items-center">
-        <Mascot mood="calm" className="h-28 animate-pulse" />
-      </div>
-    );
-  }
   if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/login" replace />;
   if (me.isError) {
     return (
@@ -36,6 +30,8 @@ export function Layout() {
     );
   }
 
+  // Pendant le chargement du profil, la coquille (onglets, logo) et la page s'affichent déjà : la page
+  // lance ses requêtes en parallèle et montre son squelette au lieu d'un écran vide.
   const user = me.data;
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:max-w-6xl lg:flex-row lg:gap-8 lg:px-6">
@@ -60,25 +56,38 @@ export function Layout() {
           ))}
         </nav>
         <NavLink to="/profil" className="mt-auto flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-ink/5">
-          <img
-            src={user.avatarUrl ?? "/brand/avatar.webp"}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="size-9 rounded-full bg-mint-100 object-cover ring-2 ring-surface"
-          />
-          <span className="min-w-0 truncate text-sm font-medium">{user.name ?? user.email}</span>
+          {user ? (
+            <>
+              <img
+                src={user.avatarUrl ?? "/brand/avatar.webp"}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="size-9 rounded-full bg-mint-100 object-cover ring-2 ring-surface"
+              />
+              <span className="min-w-0 truncate text-sm font-medium">{user.name ?? user.email}</span>
+            </>
+          ) : (
+            <>
+              <Bone className="size-9 shrink-0" />
+              <Bone className="h-3.5 w-28" />
+            </>
+          )}
         </NavLink>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="pt-safe flex items-center justify-between px-5 pb-2 lg:hidden">
           <Wordmark className="h-7" />
           <NavLink to="/profil" className="size-10 overflow-hidden rounded-full bg-mint-100 ring-2 ring-surface">
-            <img
-              src={user.avatarUrl ?? "/brand/avatar.webp"}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="size-full object-cover"
-            />
+            {user ? (
+              <img
+                src={user.avatarUrl ?? "/brand/avatar.webp"}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="size-full object-cover"
+              />
+            ) : (
+              <Bone className="size-full" />
+            )}
           </NavLink>
         </header>
         <main className="flex-1 px-4 pb-28 lg:px-0 lg:pt-6 lg:pb-12">

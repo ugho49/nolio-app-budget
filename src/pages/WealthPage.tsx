@@ -13,6 +13,7 @@ import { BalanceForm } from "../components/forms";
 import { EmptyState } from "../components/Mascot";
 import { BalanceChart } from "../components/BalanceChart";
 import { AccountIcon } from "../components/BrandIcon";
+import { WealthSkeleton } from "../components/Skeleton";
 
 // Variables CSS (index.css) : les teintes changent en mode sombre.
 const GROUP_COLORS: Record<AssetGroup, string> = {
@@ -38,7 +39,7 @@ export function WealthPage() {
     },
   });
 
-  if (isPending) return <div className="card mt-2 h-48 animate-pulse" />;
+  if (isPending) return <WealthSkeleton />;
   if (!data || data.accounts.length === 0) {
     return (
       <div className="pt-2">

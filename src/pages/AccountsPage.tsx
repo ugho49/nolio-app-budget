@@ -12,6 +12,7 @@ import { Sheet } from "../components/Sheet";
 import { AccountForm, InstitutionForm, type AccountFormValue, type InstitutionFormValue } from "../components/forms";
 import { EmptyState } from "../components/Mascot";
 import { AccountIcon, AccountKindIcon } from "../components/BrandIcon";
+import { AccountsSkeleton } from "../components/Skeleton";
 
 /** null = fermé ; "" = nouveau compte sans établissement ; sinon établissement pré-rempli. */
 type Creating = string | null;
@@ -53,7 +54,7 @@ export function AccountsPage() {
         </button>
       </div>
       {isPending ? (
-        <div className="card h-40 animate-pulse" />
+        <AccountsSkeleton />
       ) : byInstitution.size === 0 ? (
         <EmptyState mood="blink" title="Bienvenue sur Nolio !">
           Commence par ton compte courant : tu pourras y importer ta note Google Keep en un copier-coller.
