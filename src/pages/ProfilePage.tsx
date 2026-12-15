@@ -4,6 +4,7 @@ import { LogOut, Moon, Smartphone, Sun } from "lucide-react";
 import { api } from "../lib/api";
 import { useMe } from "../lib/queries";
 import { Mascot } from "../components/Mascot";
+import { Bone } from "../components/Skeleton";
 import { useThemePreference, type ThemePreference } from "../lib/theme";
 
 const THEMES: { id: ThemePreference; label: string; icon: typeof Sun }[] = [
@@ -26,10 +27,17 @@ export function ProfilePage() {
     <div className="space-y-4 pt-2">
       <section className="card flex items-center gap-4 p-5">
         <Mascot mood="calm" className="h-24" />
-        <div className="min-w-0">
-          <div className="text-lg font-semibold">{me?.name ?? "Moi"}</div>
-          <div className="truncate text-sm text-ink-muted">{me?.email}</div>
-        </div>
+        {me ? (
+          <div className="min-w-0">
+            <div className="text-lg font-semibold">{me.name ?? "Moi"}</div>
+            <div className="truncate text-sm text-ink-muted">{me.email}</div>
+          </div>
+        ) : (
+          <div className="min-w-0 flex-1 space-y-2.5" aria-busy="true">
+            <Bone className="h-5 w-32" />
+            <Bone className="h-3.5 w-48" />
+          </div>
+        )}
       </section>
       <section className="card p-5">
         <h2 className="font-semibold">Apparence</h2>

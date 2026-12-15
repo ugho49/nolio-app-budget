@@ -27,6 +27,7 @@ import { CategoryIcon } from "../components/CategoryIcon";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
 import { AccountForm, BalanceForm, DebitForm, LoanForm, type AccountFormValue, type DebitFormValue } from "../components/forms";
+import { AccountDetailSkeleton, ChartCardSkeleton, ListCardSkeleton, TextCardSkeleton } from "../components/Skeleton";
 
 export function AccountDetailPage() {
   const { id = "" } = useParams();
@@ -150,7 +151,16 @@ export function AccountDetailPage() {
   const portfolio = usePortfolio(id, isPortfolio);
   const portfolioActive = !!portfolio.data && portfolioDrivesBalance(portfolio.data);
   const summary = portfolio.data ? portfolioSummary(portfolio.data) : null;
-  if (accounts.isPending) return <div className="card mt-2 h-40 animate-pulse" />;
+  if (accounts.isPending) {
+    return (
+      <div className="space-y-4 pt-2">
+        <Link to="/comptes" className="inline-flex items-center gap-1 text-sm text-ink-muted">
+          <ChevronLeft className="size-4" /> Comptes
+        </Link>
+        <AccountDetailSkeleton />
+      </div>
+    );
+  }
   if (!account) return <p className="p-4">Compte introuvable.</p>;
 
   const debits = recurring.data ?? [];
@@ -207,6 +217,7 @@ export function AccountDetailPage() {
         </button>
       </section>
 
+      {history.isPending && <ChartCardSkeleton />}
       {history.data && (
         <section className="card p-5">
           <BalanceChart
@@ -217,10 +228,12 @@ export function AccountDetailPage() {
         </section>
       )}
 
+      {account.kind === "loan" && loan.isPending && <TextCardSkeleton />}
       {account.kind === "loan" && !loan.isPending && (
         <LoanCard terms={loan.data ?? null} onEdit={() => setSheet("loan")} />
       )}
 
+      {isPortfolio && portfolio.isPending && <ListCardSkeleton rows={3} icon={false} />}
       {isPortfolio && portfolio.data && summary && (
         <PortfolioCard
           portfolio={portfolio.data}
@@ -235,7 +248,13 @@ export function AccountDetailPage() {
       )}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {account.trackDebits ? (
+        {recurring.isPending || upcoming.isPending ? (
+          account.trackDebits ? (
+            <ListCardSkeleton rows={4} icon={false} dense />
+          ) : (
+            <TextCardSkeleton />
+          )
+        ) : account.trackDebits ? (
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between px-5 pt-4 pb-2">
               <div>
@@ -325,7 +344,8 @@ export function AccountDetailPage() {
           </section>
         ) : null}
 
-        {account.trackDebits && (
+        {account.trackDebits && upcoming.isPending && <ListCardSkeleton rows={1} icon={false} dense />}
+        {account.trackDebits && !upcoming.isPending && (
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between px-5 pt-4 pb-2">
               <div>
