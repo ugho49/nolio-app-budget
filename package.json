@@ -11,8 +11,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "cf-typegen": "wrangler types worker/worker-configuration.d.ts",
-    "vapid": "bun scripts/vapid-keys.ts"
+    "cf-typegen": "wrangler types worker/worker-configuration.d.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

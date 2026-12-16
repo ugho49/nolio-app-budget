@@ -5,6 +5,6 @@ GOOGLE_CLIENT_SECRET=xxxx
 DEV_AUTH=true
 # Emails autorisés (séparés par des virgules). Vide = tout compte Google.
 ALLOWED_EMAILS=
-# Notifications push : `bun run vapid -- --print` et coller les deux lignes ici (facultatif en local).
+# Notifications push (facultatif en local, clés distinctes de la prod) : bun -e 'import { generateVapidKeys } from "./worker/webpush"; console.log(await generateVapidKeys())'
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=

@@ -13,7 +13,7 @@ export type Env = {
   ALLOWED_EMAILS?: string;
   /** "true" uniquement en local (.dev.vars) : active la connexion sans Google. */
   DEV_AUTH?: string;
-  /** Clés VAPID des notifications push (`bun run vapid`, voir README). Sans elles, pas de notification. */
+  /** Clés VAPID des notifications push (voir README, ne jamais les changer). Sans elles, pas de notification. */
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   /** Contact pour les services de push (URL https ou mailto:) ; par défaut l'URL du dépôt. */

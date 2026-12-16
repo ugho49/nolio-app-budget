@@ -67,7 +67,7 @@ Tout tient dans les offres gratuites : Cloudflare Workers + Hyperdrive, Neon, Go
    ```
    Les secrets sont pris en compte immédiatement, sans redéployer.
 
-   **Notifications push** (solde des PEA chaque soir de bourse) : `bun run vapid`, une seule fois. Le script génère la paire de clés VAPID et l'enregistre avec `wrangler secret put` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). Changer de clés plus tard oblige à réactiver les notifications sur chaque appareil. Puis, dans l'app installée sur l'écran d'accueil (obligatoire sur iPhone, iOS 16.4 ou plus), *Profil → Notifications*.
+   **Notifications push** (solde des PEA chaque soir de bourse) : secrets `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY`, déjà posés en production. **Ne jamais les changer** : les abonnements des appareils sont liés à la clé publique, il faudrait réactiver les notifications partout. Seulement pour une nouvelle installation : `bun -e 'import { generateVapidKeys } from "./worker/webpush"; console.log(await generateVapidKeys())'`, puis `bunx wrangler secret put` pour chacune. Puis, dans l'app installée sur l'écran d'accueil (obligatoire sur iPhone, iOS 16.4 ou plus), *Profil → Notifications*.
 7. **Déploiement auto** : dans GitHub → *Settings → Secrets and variables → Actions*, ajouter :
    - `CLOUDFLARE_API_TOKEN` : [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) → *Create Token* → modèle *Edit Cloudflare Workers*, en vérifiant qu'il contient *Workers R2 Storage : Edit* (sinon l'ajouter) ;
    - `CLOUDFLARE_ACCOUNT_ID` : visible dans le dashboard Cloudflare (*Workers & Pages*, colonne de droite) ;
