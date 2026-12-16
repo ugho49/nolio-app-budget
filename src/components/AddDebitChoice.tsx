@@ -2,20 +2,20 @@ import { CalendarClock, Repeat } from "lucide-react";
 
 export type AddMode = "recurring" | "one_off";
 
-/** Premier écran du « + » : récurrent ou unique. */
+/** Premier écran du « + » : unique ou récurrent. */
 export function AddDebitChoice({ onChoose }: { onChoose: (mode: AddMode) => void }) {
   const choices = [
-    {
-      mode: "recurring" as const,
-      Icon: Repeat,
-      title: "Nouveau prélèvement récurrent",
-      text: "Tous les mois, trimestres, ans… (loyer, abonnement, péages au montant variable)",
-    },
     {
       mode: "one_off" as const,
       Icon: CalendarClock,
       title: "Nouveau prélèvement unique",
       text: "Une seule fois, à une date connue ou pas encore (rattrapage d'impôts, achat), même sans montant",
+    },
+    {
+      mode: "recurring" as const,
+      Icon: Repeat,
+      title: "Nouveau prélèvement récurrent",
+      text: "Tous les mois, trimestres, ans… (loyer, abonnement, péages au montant variable)",
     },
   ];
   return (

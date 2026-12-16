@@ -4,10 +4,11 @@ import { CATEGORIES, CATEGORY_LABELS, guessCategory, isTransfer, type Category }
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, canTrackDebits, INSTITUTION_SUGGESTIONS, type AccountKind } from "../../shared/accounts";
 import { formatCents, parseAmountToCents } from "../../shared/money";
 import { loanSummary, MAX_LOAN_STEPS, type LoanTerms } from "../../shared/loans";
-import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, monthShortLabel, shiftMonth } from "../../shared/month";
+import { currentMonth, INTERVAL_LABELS, INTERVALS, monthLabel, shiftMonth } from "../../shared/month";
 import type { Account } from "../../shared/types";
 import { AccountIcon, IconField } from "./BrandIcon";
 import { useInstitutions } from "../lib/queries";
+import { DateField } from "./DateField";
 
 const centsToInput = (c: number | null | undefined) =>
   c == null ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false });
@@ -113,6 +114,8 @@ export function DebitForm({
   const valid = !errors.day && !errors.label && !errors.amount;
 
   const months = monthOptions(thisMonth, [startMonth, month]);
+  // Mois affiché par le calendrier : première échéance, mois de l'unique, ou mois de la ligne modifiée.
+  const dateMonth = mode === "recurring" ? startMonth : oneOff ? month : (defaultMonth ?? thisMonth);
 
   return (
     <form
@@ -133,82 +136,91 @@ export function DebitForm({
         else onSubmit(base);
       }}
     >
-      <div className="grid grid-cols-[5rem_1fr] gap-3">
-        <div>
-          <label className="label" htmlFor="day">
-            Jour
-          </label>
-          <input
-            id="day"
-            className={`field text-center disabled:opacity-50 ${dayBad ? "border-danger" : ""}`}
-            inputMode="numeric"
-            placeholder={lastDay ? "fin" : oneOff ? "?" : "1–31"}
-            disabled={lastDay}
-            aria-invalid={dayBad}
-            aria-describedby={dayBad ? "day-error" : undefined}
-            onBlur={errs.blur("day")}
-            value={lastDay ? "" : day}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-              // Refuse ce qui ne peut pas être un jour du mois (32+, 00) au lieu de bloquer le bouton en silence.
-              if (digits.length === 2 && (Number(digits) < 1 || Number(digits) > 31)) return;
-              setDay(digits);
-            }}
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="label">
-            Libellé
-          </label>
-          <input
-            id="label"
-            className={`field ${errors.label && errs.show("label") ? "border-danger" : ""}`}
-            placeholder="Orange, Loyer, Amazon Kdo…"
-            aria-invalid={!!errors.label && errs.show("label")}
-            aria-describedby={errors.label && errs.show("label") ? "label-error" : undefined}
-            onBlur={errs.blur("label")}
-            value={label}
-            autoFocus={!initial?.label}
-            onChange={(e) => {
-              setLabel(e.target.value);
-              if (!categoryTouched) setCategory(guessCategory(e.target.value));
-            }}
-          />
-          {errors.label && errs.show("label") && <FieldError id="label-error">{errors.label}</FieldError>}
-        </div>
-      </div>
-      <div className="-mt-2 space-y-1">
-        {dayBad && <FieldError id="day-error">{errors.day}</FieldError>}
-        <label className="flex w-fit items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-forest"
-            checked={lastDay}
-            onChange={(e) => {
-              setLastDay(e.target.checked);
-              if (e.target.checked) setDay("");
-            }}
-          />
-          Dernier jour du mois
+      <div>
+        <label className="label" htmlFor="amount">
+          Montant <span className="font-normal">(optionnel)</span>
         </label>
-        {!lastDay && dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
+        <div className="relative">
+          <input
+            id="amount"
+            className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
+            inputMode="decimal"
+            placeholder={mode === "recurring" ? "Variable" : "Pas encore connu"}
+            aria-invalid={!!errors.amount && errs.show("amount")}
+            aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
+            onBlur={errs.blur("amount")}
+            value={amount}
+            autoFocus={!initial?.label}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
+        </div>
+        {errors.amount && errs.show("amount") && <FieldError id="amount-error">{errors.amount}</FieldError>}
+        {mode === "recurring" && amountUnknown && (
+          <p className="mt-1.5 text-xs text-ink-muted">
+            Laisse vide si le montant change chaque mois : tu le renseigneras sur la ligne du mois quand tu le connaîtras.
+          </p>
+        )}
+      </div>
+      <div>
+        <label className="label" htmlFor="label">
+          Libellé
+        </label>
+        <input
+          id="label"
+          className={`field ${errors.label && errs.show("label") ? "border-danger" : ""}`}
+          placeholder="Orange, Loyer, Amazon Kdo…"
+          aria-invalid={!!errors.label && errs.show("label")}
+          aria-describedby={errors.label && errs.show("label") ? "label-error" : undefined}
+          onBlur={errs.blur("label")}
+          value={label}
+          onChange={(e) => {
+            setLabel(e.target.value);
+            if (!categoryTouched) setCategory(guessCategory(e.target.value));
+          }}
+        />
+        {errors.label && errs.show("label") && <FieldError id="label-error">{errors.label}</FieldError>}
+      </div>
+      <div className="space-y-1">
+        <DateField
+          id="date"
+          label={mode === "recurring" ? (intervalMonths === 1 ? "Première échéance" : "Prochaine échéance") : "Date"}
+          value={{ month: dateMonth, day: dayNum, lastDay }}
+          months={mode === "entry" ? [dateMonth] : months}
+          allowUnknown={oneOff}
+          invalid={dayBad}
+          describedBy={dayBad ? "day-error" : undefined}
+          onChange={(v) => {
+            setDay(v.day === null ? "" : String(v.day));
+            setLastDay(v.lastDay);
+            if (mode === "recurring") setStartMonth(v.month);
+            else if (oneOff) setMonth(v.month);
+          }}
+        />
+        {dayBad && <FieldError id="day-error">{errors.day}</FieldError>}
+        {mode === "recurring" && !lastDay && dayNum !== null && dayNum >= 29 && dayNum <= 31 && (
           <p className="text-xs text-ink-muted">Les mois plus courts, il tombera le dernier jour du mois.</p>
         )}
         {oneOff && !dated && (
           <p className="text-xs text-ink-muted">
-            Jour vide : date inconnue. Il reste dans le mois en cours, et passe au suivant tant qu'il n'est pas coché.
+            Date inconnue : il reste dans le mois en cours, et passe au suivant tant qu'il n'est pas coché.
           </p>
         )}
       </div>
-      {oneOff && dated && (
+      {mode === "recurring" && (
         <div>
-          <label className="label" htmlFor="month">
-            Mois
+          <label className="label" htmlFor="interval">
+            Fréquence
           </label>
-          <select id="month" className="field" value={month} onChange={(e) => setMonth(e.target.value)}>
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {monthLabel(m)}
+          <select
+            id="interval"
+            className="field"
+            value={intervalMonths}
+            onChange={(e) => setIntervalMonths(Number(e.target.value))}
+          >
+            {INTERVALS.map((n) => (
+              <option key={n} value={n}>
+                {INTERVAL_LABELS[n]}
               </option>
             ))}
           </select>
@@ -226,64 +238,6 @@ export function DebitForm({
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-      </div>
-      {mode === "recurring" && (
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="label" htmlFor="interval">
-              Fréquence
-            </label>
-            <select
-              id="interval"
-              className="field"
-              value={intervalMonths}
-              onChange={(e) => setIntervalMonths(Number(e.target.value))}
-            >
-              {INTERVALS.map((n) => (
-                <option key={n} value={n}>
-                  {INTERVAL_LABELS[n]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="start">
-              {intervalMonths === 1 ? "À partir de" : "Prochaine échéance"}
-            </label>
-            <select id="start" className="field" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {monthShortLabel(m)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      )}
-      <div>
-        <label className="label" htmlFor="amount">
-          Montant <span className="font-normal">(optionnel)</span>
-        </label>
-        <div className="relative">
-          <input
-            id="amount"
-            className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
-            inputMode="decimal"
-            placeholder={mode === "recurring" ? "Variable" : "Pas encore connu"}
-            aria-invalid={!!errors.amount && errs.show("amount")}
-            aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
-            onBlur={errs.blur("amount")}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
-        </div>
-        {errors.amount && errs.show("amount") && <FieldError id="amount-error">{errors.amount}</FieldError>}
-        {mode === "recurring" && amountUnknown && (
-          <p className="mt-1.5 text-xs text-ink-muted">
-            Laisse vide si le montant change chaque mois : tu le renseigneras sur la ligne du mois quand tu le connaîtras.
-          </p>
-        )}
       </div>
       <div>
         <label className="label">Catégorie</label>

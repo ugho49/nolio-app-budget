@@ -224,6 +224,7 @@ export function MonthPage() {
               key={editing.id}
               mode={editing.kind === "one_off" ? "one_off" : "entry"}
               initial={entryToForm(editing)}
+              defaultMonth={month}
               submitLabel="Enregistrer"
               pending={updateEntry.isPending || deleteEntry.isPending}
               onSubmit={(v) => updateEntry.mutate({ entry: editing, v })}
