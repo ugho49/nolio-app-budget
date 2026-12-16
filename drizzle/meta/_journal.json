@@ -85,6 +85,13 @@
       "when": 1797267048149,
       "tag": "0011_paliers_prets",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797438500034,
+      "tag": "0012_notifications_push",
+      "breakpoints": true
     }
   ]
 }

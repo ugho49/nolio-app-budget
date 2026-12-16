@@ -7,6 +7,7 @@ import { monthEntriesRepository } from "./month-entries.repository";
 import { recurringDebitsRepository } from "./recurring-debits.repository";
 import { portfoliosRepository } from "./portfolios.repository";
 import { positionsRepository } from "./positions.repository";
+import { pushSubscriptionsRepository } from "./push-subscriptions.repository";
 
 export { usersRepository, type GoogleProfile } from "./users.repository";
 export { sessionsRepository } from "./sessions.repository";
@@ -32,6 +33,7 @@ export function createRepositories(db: Db, userId: string) {
     loans: loansRepository(db, userId),
     portfolios: portfoliosRepository(db, userId),
     positions: positionsRepository(db, userId),
+    pushSubscriptions: pushSubscriptionsRepository(db, userId),
   };
 }
 

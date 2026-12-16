@@ -4,7 +4,7 @@ PWA perso pour suivre son budget et son patrimoine, pensée pour tourner **gratu
 
 - **Le mois** : la liste des prélèvements de chaque compte (`15 - Orange - 29€`), à cocher quand ils passent. Les prélèvements récurrents sont recréés automatiquement chaque mois, les dépenses ponctuelles ne concernent que le mois en cours. Import direct d'une note Google Keep par copier-coller.
 - **Le patrimoine** : tous les comptes (courant, livrets, PEA, assurance vie, prêts, immobilier…) agrégés, avec la répartition et la courbe d'évolution du patrimoine net. Saisie manuelle des soldes pour l'instant (le modèle prévoit `external_provider` / `external_id` pour brancher un agrégateur plus tard).
-- **PEA et comptes-titres** : les lignes (ticker/ISIN, quantité, prix de revient, date d'achat) sont valorisées au cours de bourse ; la valeur des lignes plus les liquidités devient le solde du compte dans le patrimoine. Cours manuel possible pour un titre non coté.
+- **PEA et comptes-titres** : les lignes (ticker/ISIN, quantité, prix de revient, date d'achat) sont valorisées au cours de bourse ; la valeur des lignes plus les liquidités devient le solde du compte dans le patrimoine. Cours manuel possible pour un titre non coté. Chaque soir de bourse, une notification push donne le nouveau solde et la variation du jour (à activer dans le Profil).
 - Connexion Google, données cloisonnées par utilisateur.
 
 ## Stack
@@ -18,6 +18,7 @@ PWA perso pour suivre son budget et son patrimoine, pensée pour tourner **gratu
 | ORM | Drizzle (`drizzle/` = migrations SQL) | – |
 | Auth | Google OAuth (code + PKCE) maison, sessions en base, cookie HttpOnly | – |
 | Cours de bourse | Endpoints publics de **Yahoo Finance** (`chart` et `search`, sans clé), réponses gardées 10 min dans le **Cache API** du Worker, cours stocké en base sur chaque ligne ; **Cron Trigger** en semaine à 17 h UTC pour valoriser après la clôture d'Euronext | Gratuit (non officiel : en cas de panne, le dernier cours connu reste et la ligne peut passer en cours manuel). Free Workers : 5 Cron Triggers |
+| Notifications | **Web Push** standard (VAPID + chiffrement aes128gcm en WebCrypto, sans dépendance), service worker de la PWA | Gratuit, sans service tiers |
 | Outils | Bun (install, scripts), Vitest, GitHub Actions | – |
 
 **Icônes** : les prélèvements n'affichent que l'icône de leur catégorie. Les banques françaises sont reconnues dans le nom de l'établissement (`shared/brands.ts`) et affichés en pastille à leur couleur, avec le pictogramme [Simple Icons](https://simpleicons.org) (CC0) quand il existe, sinon leurs initiales : aucun logo officiel n'est copié dans le repo. L'utilisateur peut aussi envoyer sa propre image pour un établissement (recadrée en 128 px côté navigateur, PNG/JPEG/WebP uniquement, stockée dans R2).
@@ -65,6 +66,8 @@ Tout tient dans les offres gratuites : Cloudflare Workers + Hyperdrive, Neon, Go
    bunx wrangler secret put ALLOWED_EMAILS   # ton.email@gmail.com — sinon n'importe quel compte Google peut s'inscrire
    ```
    Les secrets sont pris en compte immédiatement, sans redéployer.
+
+   **Notifications push** (solde des PEA chaque soir de bourse) : secrets `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY`, déjà posés en production. **Ne jamais les changer** : les abonnements des appareils sont liés à la clé publique, il faudrait réactiver les notifications partout. Seulement pour une nouvelle installation : `bun -e 'import { generateVapidKeys } from "./worker/webpush"; console.log(await generateVapidKeys())'`, puis `bunx wrangler secret put` pour chacune. Puis, dans l'app installée sur l'écran d'accueil (obligatoire sur iPhone, iOS 16.4 ou plus), *Profil → Notifications*.
 7. **Déploiement auto** : dans GitHub → *Settings → Secrets and variables → Actions*, ajouter :
    - `CLOUDFLARE_API_TOKEN` : [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) → *Create Token* → modèle *Edit Cloudflare Workers*, en vérifiant qu'il contient *Workers R2 Storage : Edit* (sinon l'ajouter) ;
    - `CLOUDFLARE_ACCOUNT_ID` : visible dans le dashboard Cloudflare (*Workers & Pages*, colonne de droite) ;

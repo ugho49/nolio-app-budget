@@ -35,6 +35,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],
+        // Réception et clic des notifications push (public/push-sw.js).
+        importScripts: ["/push-sw.js"],
         globPatterns: ["**/*.{js,css,html,png,webp,woff2,svg}"],
       },
     }),

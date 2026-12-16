@@ -9,6 +9,8 @@ import { refreshLoanBalances, saveLoanTerms } from "../../worker/services/loans.
 import { remainingAfter } from "../../shared/loans";
 import { addPosition, getPortfolio, refreshQuotes, savePortfolioSettings, updatePosition } from "../../worker/services/portfolio.service";
 import type { QuoteSource } from "../../worker/quotes";
+import type { PushSender } from "../../worker/webpush";
+import { notifyUser } from "../../worker/services/push.service";
 import type { PositionInput } from "../../shared/portfolio";
 import { currentMonth, shiftMonth } from "../../shared/month";
 
@@ -402,8 +404,47 @@ describe.skipIf(!url)("repositories (Postgres)", () => {
     await refreshQuotes(repos, source, "2026-12-14");
     expect(calls).toEqual([]);
     price = 550_000_000;
-    await refreshQuotes(repos, source, "2026-12-15", { maxAgeMs: 0 });
+    const { portfolios } = await refreshQuotes(repos, source, "2026-12-15", { maxAgeMs: 0 });
     expect(calls.sort()).toEqual(["CW8.PA", "NOPE.PA"]);
     expect((await repos.accounts.get(pea.id))!.balanceCents).toBe(9840_00);
+    // Valorisation renvoyée pour la notification de clôture : 10 × (550 − 490) € sur la ligne cotée.
+    expect(portfolios).toMatchObject([{ accountId: pea.id, name: "PEA", totalCents: 9840_00, dayChangeCents: 600_00 }]);
+    expect(portfolios[0].lastQuoteAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps push subscriptions per user and forgets the ones the push service rejects", async () => {
+    const alice = await newUser("push-alice");
+    const bob = await newUser("push-bob");
+    const sub = (n: string) => ({ endpoint: `https://push.example/${n}-${crypto.randomUUID()}`, p256dh: "BKey", auth: "secret" });
+    const phone = sub("phone");
+    const laptop = sub("laptop");
+    await alice.pushSubscriptions.save(phone);
+    await alice.pushSubscriptions.save({ ...phone, auth: "renewed" });
+    await alice.pushSubscriptions.save(laptop);
+    expect(await alice.pushSubscriptions.list()).toHaveLength(2);
+    expect(await bob.pushSubscriptions.list()).toEqual([]);
+    // Bob ne peut pas désabonner l'appareil d'Alice.
+    expect(await bob.pushSubscriptions.remove(phone.endpoint)).toBe(false);
+
+    const sent: string[] = [];
+    const sender: PushSender = {
+      async send(s, m) {
+        sent.push(`${s.endpoint === phone.endpoint ? "phone" : "laptop"}:${m.title}`);
+        return s.endpoint === laptop.endpoint ? "gone" : "ok";
+      },
+    };
+    const result = await notifyUser(alice, sender, [
+      { title: "A", body: "" },
+      { title: "B", body: "" },
+    ]);
+    // Le portable expiré n'est essayé qu'une fois puis oublié.
+    expect(result).toEqual({ sent: 2, gone: 1, failed: 0 });
+    expect(sent.sort()).toEqual(["laptop:A", "phone:A", "phone:B"]);
+    expect(await alice.pushSubscriptions.list()).toEqual([{ ...phone, auth: "renewed" }]);
+
+    // Le même navigateur reconnecté avec un autre compte change de propriétaire.
+    await bob.pushSubscriptions.save(phone);
+    expect(await alice.pushSubscriptions.list()).toEqual([]);
+    expect(await bob.pushSubscriptions.list()).toHaveLength(1);
   });
 });
