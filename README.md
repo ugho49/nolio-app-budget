@@ -17,7 +17,7 @@ PWA perso pour suivre son budget et son patrimoine, pensée pour tourner **gratu
 | Icônes perso | **Cloudflare R2** (bucket `nolio-icons`, images 128 px de quelques Ko) | Free : 10 Go stockés, 1M écritures et 10M lectures/mois, sortie gratuite |
 | ORM | Drizzle (`drizzle/` = migrations SQL) | – |
 | Auth | Google OAuth (code + PKCE) maison, sessions en base, cookie HttpOnly | – |
-| Cours de bourse | Endpoints publics de **Yahoo Finance** (`chart` et `search`, sans clé), réponses gardées 10 min dans le **Cache API** du Worker, cours stocké en base sur chaque ligne ; **Cron Trigger** en semaine à 17 h UTC pour valoriser après la clôture d'Euronext | Gratuit (non officiel : en cas de panne, le dernier cours connu reste et la ligne peut passer en cours manuel). Free Workers : 5 Cron Triggers |
+| Cours de bourse | Endpoints publics de **Yahoo Finance** (`chart` et `search`, sans clé), réponses gardées 10 min dans le **Cache API** du Worker, cours stocké en base sur chaque ligne ; **Workflow planifié** `nolio-cloture-bourse` en semaine à 17 h UTC pour valoriser après la clôture d'Euronext (nouvelles tentatives si Yahoo ne répond pas) | Gratuit (non officiel : en cas de panne, le dernier cours connu reste et la ligne peut passer en cours manuel). Free Workflows : 3 000 étapes/jour, 3 par utilisateur et par soir |
 | Notifications | **Web Push** standard (VAPID + chiffrement aes128gcm en WebCrypto, sans dépendance), service worker de la PWA | Gratuit, sans service tiers |
 | Outils | Bun (install, scripts), Vitest, GitHub Actions | – |
 
@@ -38,6 +38,8 @@ bun run dev                           # http://localhost:5173
 ```
 
 Scripts utiles : `bun run typecheck`, `bun run test`, `bun run build`, `bun run db:generate` (après une modif de `worker/db/schema.ts`).
+
+**Lancer la clôture de bourse à la main** (Workflow `nolio-cloture-bourse`) : avec `bun run dev`, `curl -X POST http://localhost:5173/cdn-cgi/local/explorer/api/workflows/nolio-cloture-bourse/instances -H 'content-type: application/json' -d '{}'`, puis `GET …/instances/<id>` pour le détail des étapes. En production : tableau de bord Cloudflare → *Workers & Pages → Workflows*, qui liste chaque exécution étape par étape.
 
 ## Mise en production (une seule fois)
 
