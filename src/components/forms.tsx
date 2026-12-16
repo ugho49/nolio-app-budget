@@ -133,7 +133,52 @@ export function DebitForm({
         else onSubmit(base);
       }}
     >
-      <div className="grid grid-cols-[5rem_1fr] gap-3">
+      <div>
+        <label className="label" htmlFor="amount">
+          Montant <span className="font-normal">(optionnel)</span>
+        </label>
+        <div className="relative">
+          <input
+            id="amount"
+            className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
+            inputMode="decimal"
+            placeholder={mode === "recurring" ? "Variable" : "Pas encore connu"}
+            aria-invalid={!!errors.amount && errs.show("amount")}
+            aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
+            onBlur={errs.blur("amount")}
+            value={amount}
+            autoFocus={!initial?.label}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
+        </div>
+        {errors.amount && errs.show("amount") && <FieldError id="amount-error">{errors.amount}</FieldError>}
+        {mode === "recurring" && amountUnknown && (
+          <p className="mt-1.5 text-xs text-ink-muted">
+            Laisse vide si le montant change chaque mois : tu le renseigneras sur la ligne du mois quand tu le connaîtras.
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-[1fr_5rem] gap-3">
+        <div>
+          <label className="label" htmlFor="label">
+            Libellé
+          </label>
+          <input
+            id="label"
+            className={`field ${errors.label && errs.show("label") ? "border-danger" : ""}`}
+            placeholder="Orange, Loyer, Amazon Kdo…"
+            aria-invalid={!!errors.label && errs.show("label")}
+            aria-describedby={errors.label && errs.show("label") ? "label-error" : undefined}
+            onBlur={errs.blur("label")}
+            value={label}
+            onChange={(e) => {
+              setLabel(e.target.value);
+              if (!categoryTouched) setCategory(guessCategory(e.target.value));
+            }}
+          />
+          {errors.label && errs.show("label") && <FieldError id="label-error">{errors.label}</FieldError>}
+        </div>
         <div>
           <label className="label" htmlFor="day">
             Jour
@@ -155,26 +200,6 @@ export function DebitForm({
               setDay(digits);
             }}
           />
-        </div>
-        <div>
-          <label className="label" htmlFor="label">
-            Libellé
-          </label>
-          <input
-            id="label"
-            className={`field ${errors.label && errs.show("label") ? "border-danger" : ""}`}
-            placeholder="Orange, Loyer, Amazon Kdo…"
-            aria-invalid={!!errors.label && errs.show("label")}
-            aria-describedby={errors.label && errs.show("label") ? "label-error" : undefined}
-            onBlur={errs.blur("label")}
-            value={label}
-            autoFocus={!initial?.label}
-            onChange={(e) => {
-              setLabel(e.target.value);
-              if (!categoryTouched) setCategory(guessCategory(e.target.value));
-            }}
-          />
-          {errors.label && errs.show("label") && <FieldError id="label-error">{errors.label}</FieldError>}
         </div>
       </div>
       <div className="-mt-2 space-y-1">
@@ -260,31 +285,6 @@ export function DebitForm({
           </div>
         </div>
       )}
-      <div>
-        <label className="label" htmlFor="amount">
-          Montant <span className="font-normal">(optionnel)</span>
-        </label>
-        <div className="relative">
-          <input
-            id="amount"
-            className={`field pr-10 text-lg font-semibold tabular ${errors.amount && errs.show("amount") ? "border-danger" : ""}`}
-            inputMode="decimal"
-            placeholder={mode === "recurring" ? "Variable" : "Pas encore connu"}
-            aria-invalid={!!errors.amount && errs.show("amount")}
-            aria-describedby={errors.amount && errs.show("amount") ? "amount-error" : undefined}
-            onBlur={errs.blur("amount")}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <span className="absolute top-1/2 right-4 -translate-y-1/2 text-ink-muted">€</span>
-        </div>
-        {errors.amount && errs.show("amount") && <FieldError id="amount-error">{errors.amount}</FieldError>}
-        {mode === "recurring" && amountUnknown && (
-          <p className="mt-1.5 text-xs text-ink-muted">
-            Laisse vide si le montant change chaque mois : tu le renseigneras sur la ligne du mois quand tu le connaîtras.
-          </p>
-        )}
-      </div>
       <div>
         <label className="label">Catégorie</label>
         <div className="flex flex-wrap gap-2">
