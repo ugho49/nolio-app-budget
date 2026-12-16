@@ -75,6 +75,10 @@ Tout tient dans les offres gratuites : Cloudflare Workers + Hyperdrive, Neon, Go
 
    Ensuite, chaque push sur `main` dont la CI est verte migre la base puis déploie. Tant qu'un secret ou l'id Hyperdrive manque, le workflow se contente de passer. Lancement manuel possible depuis *Actions → Deploy → Run workflow*.
 8. **Domaine perso (optionnel)** : si le domaine est géré par Cloudflare, ajouter dans `wrangler.jsonc` `"routes": [{ "pattern": "budget.mondomaine.fr", "custom_domain": true }]`, redéployer, puis ajouter les URLs correspondantes dans le client OAuth Google.
+9. **Changer d'adresse** (nouveau sous-domaine `workers.dev` ou domaine perso) : le code ne contient aucune URL en dur (l'URI de redirection Google est déduite de la requête). Il suffit de :
+   - ajouter la nouvelle origine et la nouvelle URI de redirection (`…/api/auth/google/callback`) dans le client OAuth Google, sinon la connexion échoue avec `redirect_uri_mismatch` ;
+   - sur chaque appareil, réinstaller l'app depuis la nouvelle adresse et se reconnecter : session, thème et app installée sont liés à l'ancienne origine ;
+   - réactiver les notifications dans *Profil → Notifications* depuis la nouvelle app. Les clés VAPID restent les mêmes (ne pas les régénérer) ; les anciens abonnements sont supprimés automatiquement quand le service de push répond 404/410.
 
 ## Structure
 
