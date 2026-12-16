@@ -270,3 +270,23 @@ export const monthEntries = pgTable(
       .where(sql`${t.recurringId} is not null`),
   ],
 );
+
+/**
+ * Abonnement Web Push d'un appareil (PWA installée) : reçoit une notification à la clôture des PEA.
+ * Un endpoint identifie un navigateur ; s'y reconnecter avec un autre compte le réattribue.
+ */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    /** Clé publique ECDH du navigateur et secret d'authentification (base64url), pour chiffrer le message. */
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);

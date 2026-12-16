@@ -31,4 +31,5 @@
   // Secrets à définir avec `wrangler secret put` (jamais dans ce fichier, le repo est public) :
   //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
   //   ALLOWED_EMAILS : emails autorisés à se connecter, séparés par des virgules (vide = tout compte Google)
+  //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY : notifications push, posées par `bun run vapid`
 }

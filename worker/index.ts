@@ -10,8 +10,11 @@ import { iconRoutes } from "./routes/icons";
 import { institutionRoutes } from "./routes/institutions";
 import { networthRoutes } from "./routes/networth";
 import { quoteRoutes } from "./routes/quotes";
+import { pushRoutes } from "./routes/push";
 import { createRepositories, usersRepository } from "./repositories";
 import { refreshQuotes } from "./services/portfolio.service";
+import { closingMessages, notifyUser } from "./services/push.service";
+import { webPushFromEnv } from "./webpush";
 import { yahooQuotes } from "./quotes";
 import { todayIn } from "./util";
 
@@ -39,7 +42,8 @@ const api = new Hono<AppEnv>()
   .route("/months", monthRoutes)
   .route("/entries", entryRoutes)
   .route("/networth", networthRoutes)
-  .route("/icons", iconRoutes);
+  .route("/icons", iconRoutes)
+  .route("/push", pushRoutes);
 
 const app = new Hono<AppEnv>()
   .use(secureHeaders())
@@ -53,17 +57,24 @@ const app = new Hono<AppEnv>()
 /**
  * Cron Trigger (voir wrangler.jsonc), chaque jour ouvré après la clôture d'Euronext : valorise les
  * PEA / comptes-titres de chaque utilisateur au cours de clôture. Le solde et l'historique du
- * patrimoine ont ainsi un point par jour de bourse, même sans ouvrir l'appli.
+ * patrimoine ont ainsi un point par jour de bourse, même sans ouvrir l'appli. Les appareils
+ * abonnés reçoivent ensuite une notification par compte avec le nouveau solde.
  */
 async function scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
   const { db, client } = createDb(env.HYPERDRIVE.connectionString);
+  const push = webPushFromEnv(env);
   try {
     for (const user of await usersRepository(db).listForJobs()) {
       try {
         const repos = createRepositories(db, user.id);
+        const today = todayIn(user.timeZone);
         // maxAgeMs 0 : on redemande toujours le cours, même consulté peu avant la clôture.
-        const { updated, failed } = await refreshQuotes(repos, yahooQuotes, todayIn(user.timeZone), { maxAgeMs: 0 });
+        const { updated, failed, portfolios } = await refreshQuotes(repos, yahooQuotes, today, { maxAgeMs: 0 });
         if (updated || failed) console.log(`cours de clôture : ${updated} mis à jour, ${failed} en échec (${user.id})`);
+        if (push && updated > 0) {
+          const sent = await notifyUser(repos, push, closingMessages(portfolios, today, user.timeZone));
+          if (sent.sent || sent.failed || sent.gone) console.log(`notifications de clôture : ${JSON.stringify(sent)} (${user.id})`);
+        }
       } catch (err) {
         // Un utilisateur en erreur ne doit pas priver les autres de leur valorisation du soir.
         console.error(`cours de clôture en échec (${user.id})`, err);
