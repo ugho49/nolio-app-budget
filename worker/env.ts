@@ -7,6 +7,8 @@ export type Env = {
   ASSETS: Fetcher;
   /** Bucket R2 des icônes envoyées par les utilisateurs. */
   ICONS: R2Bucket;
+  /** Workflow planifié de clôture de bourse (worker/workflows/cloture-bourse.ts). */
+  CLOTURE_BOURSE: Workflow;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   /** Liste d'emails autorisés, séparés par des virgules. Vide = tout compte Google. */

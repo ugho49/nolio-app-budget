@@ -5,10 +5,20 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // Valorisation des PEA / comptes-titres au cours de clôture, du lundi au vendredi. Euronext ferme à
-  // 17h30 (fixing 17h35) et Yahoo publie le cours avec ~15 min de décalage : 17h UTC = 18h l'hiver,
-  // 19h l'été, toujours après. Le plan gratuit autorise 5 Cron Triggers par compte.
-  "triggers": { "crons": ["0 17 * * 1-5"] },
+  // Plus de Cron Trigger : la clôture de bourse est un Workflow planifié (ci-dessous). La liste vide
+  // est nécessaire pour retirer l'ancien cron au déploiement (supprimer la clé ne le retire pas).
+  "triggers": { "crons": [] },
+  "workflows": [
+    {
+      // Valorisation des PEA / comptes-titres au cours de clôture, puis notifications, du lundi au
+      // vendredi. Euronext ferme à 17h30 (fixing 17h35) et Yahoo publie le cours avec ~15 min de
+      // décalage : 17h UTC = 18h l'hiver, 19h l'été, toujours après. Code : worker/workflows/cloture-bourse.ts
+      "name": "nolio-cloture-bourse",
+      "binding": "CLOTURE_BOURSE",
+      "class_name": "ClotureBourse",
+      "schedules": ["0 17 * * 1-5"]
+    }
+  ],
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
